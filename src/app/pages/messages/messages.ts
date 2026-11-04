@@ -48,7 +48,6 @@ export class Messages {
   readonly selectedId = signal<string | null>(null);
   readonly opened = signal<Record<string, boolean>>({});
 
-  // Contactos con los que YA estás conectado en Mi Red
   readonly connectedContacts = signal<Contact[]>([]);
 
   private stickToBottom = true;
@@ -98,7 +97,6 @@ export class Messages {
     );
   });
 
-  // El botón del lápiz ahora SOLO filtra entre tus conexiones confirmadas de Mi Red
   readonly people = computed(() => {
     const me = this.auth.session()?.userId;
     const term = this.peopleQuery().trim().toLowerCase();

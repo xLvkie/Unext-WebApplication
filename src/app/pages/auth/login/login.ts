@@ -41,14 +41,12 @@ export class Login {
       next: (session) => {
         const role = session?.role || this.authService.getStoredRole();
 
-        // 1. Si el backend ya nos informa en el login que el perfil NO está completo, va directo a completarlo
         if (session && session.isProfileCompleted === false) {
           this.isLoading.set(false);
           this.router.navigate(['/onboarding/complete-profile']);
           return;
         }
 
-        // 2. Verificación real contra la tabla del segmento en el backend
         if (role === 'POSTULANT') {
           this.profileService.getMyPostulantProfile().subscribe({
             next: (profile) => {
@@ -61,7 +59,6 @@ export class Login {
               }
             },
             error: () => {
-              // 404 Not Found -> Aún no ha completado su perfil de postulante
               this.isLoading.set(false);
               this.router.navigate(['/onboarding/complete-profile']);
             }
@@ -74,7 +71,6 @@ export class Login {
                 this.router.navigate(['/onboarding/complete-profile']);
               } else {
                 this.authService.markProfileAsCompleted();
-                // Si aún le falta verificar su código OTP corporativo, lo llevamos a su perfil donde salta el modal OTP
                 if (!recProfile.isVerified) {
                   this.router.navigate(['/profile/me']);
                 } else {
@@ -83,7 +79,6 @@ export class Login {
               }
             },
             error: () => {
-              // 404 Not Found -> Aún no ha completado su perfil de reclutador
               this.isLoading.set(false);
               this.router.navigate(['/onboarding/complete-profile']);
             }
@@ -100,7 +95,6 @@ export class Login {
               }
             },
             error: () => {
-              // 404 Not Found -> Aún no ha completado su perfil institucional
               this.isLoading.set(false);
               this.router.navigate(['/onboarding/complete-profile']);
             }
