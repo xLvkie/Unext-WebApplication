@@ -1,0 +1,12 @@
+[build]
+  command = "corepack enable && pnpm install --frozen-lockfile && sed -i.bak \"s|'/api'|'$API_URL'|\" src/environments/environment.ts && pnpm build"
+  publish = "dist/unext-web-application/browser"
+
+[build.environment]
+  NODE_VERSION = "22"
+  API_URL = "https://unext-web-services.onrender.com/api"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

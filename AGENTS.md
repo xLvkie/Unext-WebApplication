@@ -24,15 +24,21 @@ Este documento describe con exactitud el estado actual, la arquitectura, las con
   - `vitest`: `^5.0.0` y `jsdom`: `^30.0.0` (ejecutados vía `@angular/build:unit-test`).
 - **Librerías de Iconos / UI Externas:** **Ninguna instalada.** Todos los iconos del proyecto son **exclusivamente SVGs inline** (`<svg viewBox="0 0 24 24" ...>` con trazo `stroke-width="1.75"`, `stroke-linecap="round"`, `stroke-linejoin="round"`), sin emojis ni caracteres decorativos en botones, pestañas, badges o cabeceras. No se deben importar paquetes externos como Lucide, FontAwesome o Angular Material sin autorización previa.
 
-### Configuración de Entornos y Proxy
+### Configuración de Entornos, Proxy y Despliegue (Netlify)
 - **`src/environments/environment.ts`:**
   ```ts
   export const environment = {
     apiUrl: '/api',
   };
   ```
+  Se mantiene intacto en el repositorio con `'/api'` para preservar el flujo local.
 - **`proxy.conf.json`:**
   El comando `pnpm start` ejecuta `ng serve --proxy-config proxy.conf.json`, redirigiendo todas las peticiones de `/api` hacia el backend local en `http://127.0.0.1:8080` (`secure: false`, `changeOrigin: true`).
+- **`netlify.toml` (despliegue estático conectado a Render):**
+  - `publish`: `"dist/unext-web-application/browser"` (carpeta de salida de `@angular/build:application` para el proyecto `unext-web-application` definido en `angular.json`).
+  - `NODE_VERSION`: `"22"` y variable `API_URL` inicial `"https://unext-web-services.onrender.com/api"` (sobrescribible en variables de entorno de Netlify).
+  - En build time, `command` ejecuta `corepack enable && pnpm install --frozen-lockfile && sed -i.bak "s|'/api'|'$API_URL'|" src/environments/environment.ts && pnpm build`, inyectando `API_URL` sin alterar el repositorio local.
+  - Regla SPA (`[[redirects]]`): redirige `/*` hacia `/index.html` con estado `200` para soportar recargas directas en cualquier ruta de Angular Router.
 
 ---
 
