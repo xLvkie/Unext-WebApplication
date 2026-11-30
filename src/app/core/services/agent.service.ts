@@ -13,7 +13,8 @@ import {
   JobDesignRequest,
   JobSuggestionListResponse,
   TalentAnalysisRequest,
-  TalentAnalysisResponse
+  TalentAnalysisResponse,
+  VoiceChatResponse
 } from '../models/agent.model';
 import { ExperienceLevel, JobModality } from '../models/job.model';
 import { readApiError } from '../utils/api-error';
@@ -35,6 +36,15 @@ export class AgentService {
     return this.trackRequest(
       () => this.http.post<AgentChatResponse>(`${this.API_URL}/chat`, payload),
       'No se pudo obtener respuesta del asistente de IA.'
+    );
+  }
+
+  sendVoiceMessage(audioBlob: Blob, filename = 'audio.webm'): Observable<VoiceChatResponse> {
+    const formData = new FormData();
+    formData.append('audio', audioBlob, filename);
+    return this.trackRequest(
+      () => this.http.post<VoiceChatResponse>(`${this.API_URL}/voice`, formData),
+      'No se pudo procesar el mensaje de voz con el asistente IA.'
     );
   }
 

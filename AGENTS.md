@@ -48,8 +48,8 @@ src/
 ├── main.ts                                    # Bootstrap de la aplicación con appConfig
 └── app/
     ├── app.config.ts                          # Providers globales: Router, ZoneChangeDetection, HttpClient + jwtInterceptor
-    ├── app.routes.ts                          # Mapa completo de rutas, guards y redirecciones por rol
-    ├── app.ts / app.html / app.css            # Componente raíz (<router-outlet />)
+    ├── app.routes.ts                          # Mapa completo de rutas con carga diferida (loadComponent), guards y redirecciones por rol
+    ├── app.ts / app.html / app.css            # Componente raíz (<router-outlet /> + <app-ai-chat-widget />)
     ├── core/                                  # Lógica transversal, seguridad, contratos de datos y servicios singleton
     │   ├── guards/
     │   │   ├── auth.guard.ts                  # authGuard (requiere token) y guestGuard (redirige a /feed si ya hay sesión)
@@ -57,6 +57,7 @@ src/
     │   ├── interceptors/
     │   │   └── jwt.interceptor.ts             # Inyecta Authorization: Bearer <token> excepto en /api/auth/
     │   ├── models/                            # Interfaces y tipos TypeScript estrictos
+    │   │   ├── agent.model.ts                 # Contratos IA: AgentChat*, VoiceChatResponse, BioOptimize*, TalentAnalysis*, JobDesign*, EmployabilityInsights*, AgentUiMessage
     │   │   ├── auth.model.ts                  # UserRole ('POSTULANT' | 'RECRUITER' | 'INSTITUTION'), Session, Login/RegisterRequest
     │   │   ├── chat.model.ts                  # ChatMessage, Contact, Conversation
     │   │   ├── feed.model.ts                  # FeedPostResponse, FeedPostRequest, FeedCommentResponse
@@ -65,6 +66,7 @@ src/
     │   │   ├── profile.model.ts               # Modelos de perfil y skills para Postulant, Recruiter e Institution
     │   │   └── validation.model.ts            # AcademicVerificationRequest, SkillValidationRequest/Response
     │   ├── services/                          # Servicios HTTP (@Injectable({ providedIn: 'root' }))
+    │   │   ├── agent.service.ts               # Cliente REST /api/agent/* (chat, sendVoiceMessage, suggest, optimizeBio, analyzePostulantTalent, designJob, generateEmployabilityInsights)
     │   │   ├── auth.service.ts                # Login, registro, decodificación JWT, Signals de sesión y rol, localStorage
     │   │   ├── chat.service.ts                # Bandeja (/messages/inbox), historial (/messages/history/:id) y envío (/messages/send)
     │   │   ├── connection.service.ts          # Grafo social (/connections/overview, status, request, accept, remove, follow)
@@ -81,7 +83,9 @@ src/
     │       └── labels.ts                      # Diccionarios de traducción a español (modalityLabel, experienceLabel, applicationLabel, roleLabel...)
     ├── shared/                                # Componentes UI reutilizables entre páginas
     │   └── components/
+    │       ├── ai-chat-widget/                # AiChatWidget: asistente flotante por rol con texto, voz multiplataforma (/agent/voice) y síntesis TTS
     │       ├── alert-modal/                   # Modal de confirmación/alerta con variantes ('warning' | 'info' | 'danger')
+    │       ├── bio-optimizer-button/          # BioOptimizerButton (.btn-match): optimizador IA de biografía/descripción con vista previa
     │       ├── navbar/                        # Barra superior sticky adaptativa por rol, buscador global inteligente y polling de notificaciones
     │       ├── profile-cv-card/               # Tarjeta de subida, vista previa PDF en iframe seguro (DomSanitizer) y descarga de CV
     │       ├── profile-sidebar/               # Barra lateral de perfiles (Publicaciones importantes fijadas + Personas sugeridas en la red)
@@ -113,7 +117,8 @@ src/
 ### Estructura de Componentes y Control Flow
 - **100% Standalone Components:** Todos los componentes declaran `standalone: true` e importan directamente sus dependencias (`CommonModule`, `FormsModule`, `RouterLink`, etc.). No existen `NgModules`.
 - **Inyección de Dependencias:** Se utiliza exclusivamente la función `inject()` de `@angular/core` como propiedades de clase (`private authService = inject(AuthService);`), nunca inyección por constructor.
-- **Inputs y Outputs basados en Signals:** Los componentes compartidos (`Navbar`, `Toast`, `AlertModal`, `ProfileCvCard`, `ProfileSidebar`, `ProfileSkillsCard`) utilizan las funciones modernas `input<T>()` y `output<T>()` de `@angular/core` en lugar de los decoradores tradicionales `@Input()` y `@Output()`.También se usa `viewChild<ElementRef>('scroller')` en `Messages`.
+- **Inputs y Outputs basados en Signals:** Los componentes compartidos (`Navbar`, `Toast`, `AlertModal`, `ProfileCvCard`, `ProfileSidebar`, `ProfileSkillsCard`, `BioOptimizerButton`) utilizan las funciones modernas `input<T>()` y `output<T>()` de `@angular/core` en lugar de los decoradores tradicionales `@Input()` y `@Output()`. También se usa `viewChild<ElementRef>(...)` en `Messages` y `AiChatWidget`.
+- **Ciclo de Vida y Limpieza (`DestroyRef`):** En componentes con recursos de navegador o temporizadores (como `AiChatWidget`), se utiliza `DestroyRef.onDestroy(...)` junto con `Subscription` / `takeUntilDestroyed()` para liberar `MediaRecorder`, pistas de `MediaStream`, `window.speechSynthesis` y temporizadores.
 - **Control Flow Moderno en Plantillas:** Las vistas HTML utilizan exclusivamente la sintaxis nativa `@if / @else`, `@for (...; track ...)` (con bloques `@empty`) y `@switch / @case`.
 
 ### Gestión de Estado Reactivo
@@ -212,9 +217,10 @@ UNEXT posee una identidad visual limpia estilo red profesional moderna (inspirad
 
 ---
 
-## 5. Mapa de Rutas, Funcionalidades por Segmento y Puntos de Integración de IA
+## 5. Mapa de Rutas, Funcionalidades por Segmento e Integración de IA
 
 ### Mapa Completo de Rutas (`src/app/app.routes.ts`)
+*(Todas las rutas de páginas utilizan carga diferida mediante `loadComponent` para mantener el bundle inicial ligero y respetar los presupuestos de `angular.json`).*
 
 | Ruta | Guards / Condición (`canMatch` / `canActivate`) | Componente | Descripción |
 | :--- | :--- | :--- | :--- |
@@ -262,29 +268,44 @@ UNEXT posee una identidad visual limpia estilo red profesional moderna (inspirad
 
 ---
 
-### Puntos Exactos Identificados para la Integración de Componentes de IA
+### Integración Oficial de IA Generativa y Chat por Voz (Implementado)
 
-El código fuente ya cuenta con contenedores visuales, modelos de datos y métodos placeholder preparados específicamente para conectar los servicios de Inteligencia Artificial:
+El frontend consume exclusivamente los endpoints REST bajo `/api/agent/**` (nunca `/mcp`), aprovechando `jwtInterceptor` para adjuntar automáticamente el token JWT.
 
-1. **Dashboard Principal (`src/app/pages/dashboard/dashboard.ts` y `dashboard.html`):**
-   - **Acción Inteligente de Cabecera (`handleHeaderIntelligentAction()`, líneas 429–438 de `dashboard.ts`):**
-     - Botón `.btn-match` en el header superior (líneas 64–73 y 86–95 de `dashboard.html`) que adapta su comportamiento según `currentRole()`:
-       - Para **`INSTITUTION`**: Actualmente tiene el comentario `// Función inteligente IA para institución (próximamente) - no hace nada por ahora`. Es el punto de entrada directo para el asistente/diagnóstico IA institucional.
-       - Para **`RECRUITER`**: Invoca `openRecruiterJobOptimizer()`.
-       - Para **`POSTULANT`**: Invoca `openAiAnalysis(this.recommendations()[0])`.
-   - **Diseñador y Optimizador de Vacantes IA para Reclutadores (`dashboard.ts` líneas 60–67, 204–215, 440–454; `dashboard.html` líneas 998–1033 y modal en líneas 1379–1465):**
-     - Interfaz `AiJobBlueprint` y signal `generatedBlueprint` con datos estáticos de demostración.
-     - Métodos con `// TODO:` listos para conectarse al backend de IA:
-       - `openRecruiterJobOptimizer()`
-       - `generateBlueprintFromPrompt()` (recibe `aiRolePrompt` y actualmente muestra el toast `'El motor de IA se conectará en una siguiente fase.'`)
-       - `copyBlueprintAndGoToJobs()` (para transferir el borrador generado por IA directamente al formulario de creación en `/recruiter/jobs`).
-   - **Radar y Pre-filtro de Talento IA para Reclutadores (`dashboard.ts` línea 205; `dashboard.html` líneas 1036–1094 y modal en líneas 1470–1532):**
-     - Widget lateral `"Radar de Talento IA"` y modal controlado por `showRecruiterRadarModal` que muestra `verifiedTalentPool()`. Punto listo para enriquecer con ranking semántico o scoring de IA.
-   - **Diagnóstico de Compatibilidad y Optimización de Talento IA para Postulantes (`dashboard.ts` líneas 199–200, 456–463; `dashboard.html` líneas 1148–1154, 1174–1188 y modal en líneas 1534–1547):**
-     - Signals `selectedJobForAi` e `isAnalyzingAi`, método `openAiAnalysis(job)` con comentario `// TODO: Aquí se implementará el cálculo detallado de compatibilidad IA para el postulante`, y el modal `"Diagnóstico de Compatibilidad"` (líneas 1535–1547) que actualmente solo muestra el título de la vacante y el botón de postular, listo para renderizar el desglose de brechas de habilidades (`matchedSkills` vs `requiredSkills`) y consejos generados por IA.
+1. **Capa Core (`src/app/core/models/agent.model.ts` y `src/app/core/services/agent.service.ts`):**
+   - Modelos estrictos que espejan los DTOs del backend: `AgentChatRequest`/`AgentChatResponse`, `VoiceChatResponse` (`{ transcript, reply }`), `BioOptimizeRequest`/`BioOptimizeResponse`, `TalentAnalysisRequest`/`TalentAnalysisResponse`, `JobDesignRequest`/`JobBlueprintSuggestion`, `JobSuggestionListResponse`, `EmployabilityInsightsRequest`/`EmployabilityInsightsResponse` y `AgentUiMessage` (con campo opcional `isVoice?: boolean`).
+   - `AgentService` (`providedIn: 'root'`) expone `isLoading`, `error`, `pendingJobBlueprint` (`setPendingJobBlueprint` / `consumePendingJobBlueprint`) y los métodos:
+     - `chat(message)` → `POST /api/agent/chat`
+     - `sendVoiceMessage(audioBlob, filename = 'audio.webm')` → envía `FormData` con el campo `'audio'` hacia `POST ${environment.apiUrl}/agent/voice` sin establecer manualmente la cabecera `Content-Type` (el navegador adjunta el `multipart/form-data` boundary automáticamente).
+     - `suggest(message)` → `POST /api/agent/suggest`
+     - `optimizeBio(bio)` → `POST /api/agent/optimize-bio`
+     - `analyzePostulantTalent(req?)` → `POST /api/agent/postulant/talent-analysis`
+     - `designJob(prompt)` → `POST /api/agent/recruiter/design-job`
+     - `generateEmployabilityInsights(req?)` → `POST /api/agent/institution/employability-insights`
 
-2. **Buscador de Empleos del Postulante (`src/app/pages/jobs/job-search.ts` y `job-search.html`):**
-   - Consume `GET /api/jobs/recommendations` (modo `'recommended'` / `"Afines a mi perfil"`) y renderiza los campos `compatibilityPercent`, `compatibilityLabel` (`LOW`, `MEDIUM`, `HIGH`, `VERY_HIGH` / `ALTA`, `MEDIA`, `BAJA`) y el resaltado diferencial de `matchedSkills` frente a `requiredSkills` en el panel de detalle de la oferta (líneas 231–248 de `job-search.html`).
+2. **Asistente IA Flotante con Voz Multiplataforma (`src/app/shared/components/ai-chat-widget/`):**
+   - Montado globalmente en `app.ts` / `app.html` (`<app-ai-chat-widget />`) y visible únicamente cuando `authService.session()?.token` está activo (`toast.html` ajustado a `bottom-24` para evitar solapamientos).
+   - **Chat de Texto y Contexto por Rol:** Sugerencias rápidas diferenciadas para `POSTULANT`, `RECRUITER` e `INSTITUTION`, historial en sesión con reinicio reactivo al cambiar `userId` (`effect()`) y errores normalizados con `readApiError()`.
+   - **Entrada por Voz Multiplataforma (Windows, macOS, Linux):**
+     - Signals de estado: `isRecording`, `recordingSeconds` (con `formattedRecordingTime`, límite de `120s` / `10 MB`), `voiceError` e `isProcessingVoice`.
+     - Detección dinámica de formato: `MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4'`, enviando extensión `.webm` en Chrome/Edge/Firefox y `.mp4` en Safari (macOS/iOS), con fallback seguro a `new MediaRecorder(stream)` si el constructor rechaza la opción de códec.
+     - Solicita micrófono mediante `navigator.mediaDevices.getUserMedia({ audio: true })`, muestra indicador pulsante rojo (`bg-[#EF4444] animate-pulse`) con contador de tiempo y botones de cancelar o detener/enviar.
+     - Al detener/enviar o cancelar, libera todas las pistas del dispositivo (`stream.getTracks().forEach(t => t.stop())`), llama a `agentService.sendVoiceMessage(...)`, muestra `res.transcript` como burbuja del usuario acompañada de un SVG inline de micrófono (`isVoice: true`) y agrega `res.reply` como respuesta del asistente.
+   - **Lectura Opcional en Voz Alta (TTS):** Botón discreto de altavoz (SVG inline) en cada mensaje del asistente (`speakingMessageId`) usando `window.speechSynthesis` y `SpeechSynthesisUtterance` con preferencia de voz en español (`es-PE`, luego `es-ES` u otras `es*`).
+   - **Prevención de Fugas y Sincronización con Zone.js:** Limpia `MediaRecorder`, `MediaStream`, temporizadores, suscripción HTTP de voz y `window.speechSynthesis.cancel()` en `DestroyRef.onDestroy`, cierre del widget (`toggleOpen()`) y cambio de sesión (`effect()`). Los callbacks nativos de `MediaRecorder` y `SpeechSynthesisUtterance` ejecutan actualizaciones de signals dentro de `NgZone.run(...)`.
 
-3. **Embudo de Candidatos del Reclutador (`src/app/pages/jobs/recruiter/recruiter-jobs.ts` y `src/app/core/models/job.model.ts`):**
-   - El modelo `RecruiterApplicationItem` (`job.model.ts` líneas 87–89) ya contempla las propiedades `compatibilityPercent?: number | null`, `compatibilityLabel?: CompatibilityLabel` y `matchingHint?: string | null` para mostrar explicaciones de afinidad generadas por IA en las tarjetas de postulantes recibidos.
+3. **Optimizador de Biografía/Descripción (`src/app/shared/components/bio-optimizer-button/`):**
+   - Componente `.btn-match` reutilizable (`BioOptimizerButton`) que consulta `POST /api/agent/optimize-bio`, muestra `keyImprovements` y permite aplicar o descartar antes de guardar en `PostulantProfile` (`form.bio`), `RecruiterProfile` (`form.description`) e `InstitutionProfile` (`form.description`).
+
+4. **Integración por Segmento en Vistas Principales:**
+   - **Dashboard (`src/app/pages/dashboard/dashboard.ts` y `dashboard.html`):** `handleHeaderIntelligentAction()` conectado por rol: `POSTULANT` (`openAiAnalysis` / `runTalentAnalysis`), `RECRUITER` (`openRecruiterJobOptimizer` / `generateBlueprintFromPrompt` + transferencia por `copyBlueprintAndGoToJobs` hacia `/recruiter/jobs`) e `INSTITUTION` (`openInstitutionInsightsModal` / `runInstitutionInsights`).
+   - **Centro de Vacantes del Reclutador (`src/app/pages/jobs/recruiter/recruiter-jobs.ts`):** Consume `consumePendingJobBlueprint()` al iniciar y ofrece el asistente `"Asistir con IA"` (`toggleAiJobAssistant`, `generateJobDraftWithAi`, `applyJobBlueprintToForm`) dentro del modal de vacantes.
+   - **Portal de Institución (`src/app/pages/institution/institution-portal.ts`):** Tarjeta *"Diagnóstico de Empleabilidad IA"* en la pestaña `analytics`, conectada a `generateAiEmployabilityInsights()` y sincronizada con `selectedAnalyticsCareer()`.
+   - **Puntos pendientes / extensibles en el futuro:** El widget `"Radar de Talento IA"` en `Dashboard` (`dashboard.html`) y el campo `matchingHint` en `RecruiterApplicationItem` (`src/app/core/models/job.model.ts`) permanecen preparados para enriquecimiento adicional con scoring semántico.
+
+---
+
+## 6. Regla Permanente de Mantenimiento de Memoria (`AGENTS.md`)
+
+- **Actualización Obligatoria Tras Cada Cambio:** Siempre que se implemente una nueva funcionalidad, se agreguen o eliminen servicios, componentes, rutas o contratos de API, o se realice una refactorización significativa en `Unext-WebApplication`, **es obligatorio actualizar este archivo `AGENTS.md`** antes de dar por cerrada la tarea.
+- El contenido actualizado debe reflejar **únicamente código real inspeccionado** en el repositorio (nombres exactos de clases, rutas, endpoints, señales, utilidades y decisiones arquitectónicas), manteniendo este documento como la fuente de verdad técnica y memoria operativa del proyecto.

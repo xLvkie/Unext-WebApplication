@@ -73,8 +73,8 @@
                 <button
                   type="button"
                   (click)="sendPrompt(sug)"
-                  [disabled]="isSending()"
-                  class="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#C3A7FF]/20 border border-gray-200 hover:border-[#C3A7FF] text-[12px] font-medium text-gray-800 hover:text-[#2E1065] transition flex items-center justify-between gap-2"
+                  [disabled]="isSending() || isRecording()"
+                  class="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#C3A7FF]/20 border border-gray-200 hover:border-[#C3A7FF] disabled:opacity-50 text-[12px] font-medium text-gray-800 hover:text-[#2E1065] transition flex items-center justify-between gap-2"
                 >
                   <span>{{ sug }}</span>
                   <svg class="w-3.5 h-3.5 text-[#274DEA] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -93,7 +93,44 @@
                   ? 'bg-[#274DEA] text-white rounded-br-sm'
                   : 'bg-white text-gray-800 border border-[#C3A7FF]/50 rounded-bl-sm'"
               >
-                <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                @if (msg.sender === 'user' && msg.isVoice) {
+                  <div class="flex items-start gap-1.5">
+                    <svg class="w-3.5 h-3.5 shrink-0 mt-0.5 text-white/85" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+                    </svg>
+                    <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                  </div>
+                } @else {
+                  <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
+                }
+
+                @if (msg.sender === 'assistant' && isSpeechSynthesisSupported) {
+                  <div class="mt-1.5 flex justify-end">
+                    <button
+                      type="button"
+                      (click)="toggleSpeak(msg)"
+                      [title]="speakingMessageId() === msg.id ? 'Detener lectura' : 'Escuchar respuesta'"
+                      [attr.aria-label]="speakingMessageId() === msg.id ? 'Detener lectura en voz alta' : 'Escuchar respuesta en voz alta'"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold transition"
+                      [ngClass]="speakingMessageId() === msg.id
+                        ? 'bg-[#C3A7FF]/35 text-[#2E1065]'
+                        : 'text-[#6B7280] hover:text-[#2E1065] hover:bg-[#C3A7FF]/20'"
+                    >
+                      @if (speakingMessageId() === msg.id) {
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <rect x="6" y="6" width="12" height="12" rx="2" stroke-width="2"/>
+                        </svg>
+                        <span>Detener</span>
+                      } @else {
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"/>
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                        </svg>
+                      }
+                    </button>
+                  </div>
+                }
               </div>
             </div>
           }
@@ -105,7 +142,9 @@
               <span class="w-2 h-2 rounded-full bg-[#2E1065]/60 animate-bounce"></span>
               <span class="w-2 h-2 rounded-full bg-[#2E1065]/60 animate-bounce [animation-delay:150ms]"></span>
               <span class="w-2 h-2 rounded-full bg-[#2E1065]/60 animate-bounce [animation-delay:300ms]"></span>
-              <span class="ml-1.5 text-[11px] font-semibold text-[#2E1065]">Analizando con IA...</span>
+              <span class="ml-1.5 text-[11px] font-semibold text-[#2E1065]">
+                {{ isProcessingVoice() ? 'Transcribiendo y analizando audio...' : 'Analizando con IA...' }}
+              </span>
             </div>
           </div>
         }
@@ -118,29 +157,101 @@
             <span class="flex-1">{{ errorMessage() }}</span>
           </div>
         }
+
+        @if (voiceError()) {
+          <div class="p-3 rounded-xl bg-[#FEE2E2] border border-[#EF4444]/30 text-[#EF4444] text-[12px] font-medium flex items-start gap-2">
+            <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+            </svg>
+            <span class="flex-1">{{ voiceError() }}</span>
+            <button
+              type="button"
+              (click)="dismissVoiceError()"
+              title="Descartar aviso de voz"
+              aria-label="Descartar aviso de voz"
+              class="p-0.5 rounded text-[#EF4444]/80 hover:text-[#EF4444] hover:bg-[#EF4444]/10 transition shrink-0"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        }
       </div>
 
       <!-- Compositor -->
       <form (ngSubmit)="sendPrompt()" class="p-3 bg-white border-t border-gray-200 flex items-end gap-2 shrink-0">
-        <textarea
-          name="aiChatDraft"
-          [(ngModel)]="draft"
-          (keydown)="onComposerKeydown($event)"
-          rows="1"
-          maxlength="2000"
-          placeholder="Pregúntale al asistente IA..."
-          class="field max-h-24 min-h-[40px] resize-none text-[13px]"
-        ></textarea>
-        <button
-          type="submit"
-          [disabled]="isSending() || !draft.trim()"
-          title="Enviar mensaje"
-          class="w-10 h-10 shrink-0 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] disabled:opacity-50 text-white flex items-center justify-center shadow-xs transition"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/>
-          </svg>
-        </button>
+        @if (!isRecording()) {
+          <textarea
+            name="aiChatDraft"
+            [(ngModel)]="draft"
+            (keydown)="onComposerKeydown($event)"
+            [disabled]="isSending()"
+            rows="1"
+            maxlength="2000"
+            placeholder="Pregúntale al asistente IA..."
+            class="field max-h-24 min-h-[40px] resize-none text-[13px]"
+          ></textarea>
+          <button
+            type="button"
+            (click)="startRecording()"
+            [disabled]="isSending()"
+            title="Hablar con el asistente IA"
+            aria-label="Grabar mensaje de voz"
+            class="w-10 h-10 shrink-0 rounded-full bg-[#C3A7FF]/30 hover:bg-[#C3A7FF]/60 disabled:opacity-50 text-[#2E1065] border border-[#C3A7FF] flex items-center justify-center transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+            </svg>
+          </button>
+          <button
+            type="submit"
+            [disabled]="isSending() || !draft.trim()"
+            title="Enviar mensaje"
+            aria-label="Enviar mensaje"
+            class="w-10 h-10 shrink-0 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] disabled:opacity-50 text-white flex items-center justify-center shadow-xs transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
+        } @else {
+          <div class="flex items-center gap-2 w-full">
+            <div class="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FEE2E2]/60 border border-[#EF4444]/30">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] animate-pulse shrink-0"></span>
+                <span class="text-[12px] font-semibold text-[#EF4444] truncate">Grabando</span>
+              </div>
+              <span class="font-mono text-[12px] font-bold text-[#EF4444] shrink-0">
+                {{ formattedRecordingTime() }}
+              </span>
+            </div>
+            <button
+              type="button"
+              (click)="cancelRecording()"
+              title="Cancelar grabación"
+              aria-label="Cancelar grabación"
+              class="w-9 h-9 shrink-0 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              (click)="stopAndSendRecording()"
+              title="Detener y enviar audio"
+              aria-label="Detener y enviar audio"
+              class="w-10 h-10 shrink-0 rounded-full bg-[#EF4444] hover:bg-[#DC2626] text-white flex items-center justify-center shadow-xs animate-pulse transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </button>
+          </div>
+        }
       </form>
     </section>
   }

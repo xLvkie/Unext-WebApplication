@@ -6,6 +6,11 @@ export interface AgentChatResponse {
   reply: string;
 }
 
+export interface VoiceChatResponse {
+  transcript: string;
+  reply: string;
+}
+
 export interface BioOptimizeRequest {
   bio: string;
 }
@@ -73,4 +78,5 @@ export interface AgentUiMessage {
   content: string;
   createdAt: Date;
   isError?: boolean;
+  isVoice?: boolean;
 }
