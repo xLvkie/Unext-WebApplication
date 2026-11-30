@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { UserRole } from '../../../core/models/auth.model';
+import { LocaleService } from '../../../core/i18n/locale.service';
 import { JobService } from '../../../core/services/job.service';
 import { initials } from '../../../core/utils/format';
 import { roleLabel } from '../../../core/utils/labels';
@@ -30,6 +31,7 @@ export class Navbar implements OnInit {
   private profileService = inject(ProfileService);
   private notificationService = inject(NotificationService);
   private router = inject(Router);
+  readonly locale = inject(LocaleService);
   private jobService = inject(JobService);
 
   unreadNotifications = input<number | null>(null);
@@ -119,6 +121,10 @@ export class Navbar implements OnInit {
       icon: 'notifications'
     }
   ];
+
+  navLabel(id: string): string {
+    return this.locale.t('nav.' + id);
+  }
 
   visibleNavItems = computed(() => {
     const role = this.currentRole() || 'POSTULANT';

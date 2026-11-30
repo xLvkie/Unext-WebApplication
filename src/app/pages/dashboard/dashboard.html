@@ -1393,7 +1393,7 @@
             </h3>
           </div>
         </div>
-        <button type="button" (click)="showRecruiterOptimizerModal.set(false)" class="text-gray-400 hover:text-gray-800">✕</button>
+        <button type="button" (click)="showRecruiterOptimizerModal.set(false)" class="text-gray-400 hover:text-gray-800" [attr.aria-label]="locale.t('ai.close')">✕</button>
       </div>
 
       <div>
@@ -1411,9 +1411,11 @@
           <button
             type="button"
             (click)="generateBlueprintFromPrompt()"
-            class="px-3.5 py-2 rounded-xl bg-[#C3A7FF] text-[#2E1065] font-bold text-xs shrink-0"
+            [disabled]="isAnalyzingAi()"
+            class="px-3.5 py-2 rounded-xl bg-[#C3A7FF] text-[#2E1065] font-bold text-xs shrink-0 disabled:opacity-60"
+            [attr.aria-label]="locale.t('ai.generate')"
           >
-            Generar
+            {{ isAnalyzingAi() ? locale.t('ai.loading') : locale.t('ai.generate') }}
           </button>
         </div>
       </div>
@@ -1536,8 +1538,11 @@
   <div class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 animate-fade-in relative">
       <button type="button" (click)="closeAiModal()" class="absolute top-4 right-4 text-[#6B7280] hover:text-gray-900 p-1.5 rounded-lg">✕</button>
-      <h3 class="text-[18px] font-bold text-gray-900 mb-3">Diagnóstico de Compatibilidad ({{ jobAi.compatibilityPercent }}%)</h3>
+      <h3 class="text-[18px] font-bold text-gray-900 mb-3">{{ locale.t('ai.analysis') }} ({{ jobAi.compatibilityPercent }}%)</h3>
       <p class="text-[13px] font-bold text-gray-900">{{ jobAi.title }} · {{ jobAi.companyName }}</p>
+      <p role="status" class="mt-3 text-[13px] text-gray-700 leading-relaxed whitespace-pre-line">
+        {{ isAnalyzingAi() ? locale.t('ai.loading') : aiAnalysis() }}
+      </p>
       <div class="mt-4 flex justify-end gap-2">
         <button type="button" (click)="closeAiModal()" class="px-4 py-2 rounded-xl text-gray-600 text-xs font-semibold">Cerrar</button>
         <button type="button" (click)="handleApplyJob(jobAi); closeAiModal()" class="btn-primary text-xs py-2 px-5">Postular en 1 Clic</button>

@@ -6,15 +6,12 @@ import { HttpInterceptorFn } from '@angular/common/http';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const token = localStorage.getItem('unext_token');
+  const locale = localStorage.getItem('unext_locale') === 'en-US' ? 'en-US' : 'es-419';
+  const headers: Record<string, string> = { 'Accept-Language': locale };
 
   if (token && !req.url.includes('/api/auth/')) {
-    const cloned = req.clone({
-      setHeaders: {
-        Authorization: `Bearer ${token.trim()}`
-      }
-    });
-    return next(cloned);
+    headers['Authorization'] = `Bearer ${token.trim()}`;
   }
 
-  return next(req);
+  return next(req.clone({ setHeaders: headers }));
 };

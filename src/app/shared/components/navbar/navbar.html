@@ -23,7 +23,8 @@
           type="text"
           name="searchQuery"
           [(ngModel)]="searchQuery"
-          placeholder="Buscar vacantes, empresas o talento..."
+          [placeholder]="locale.t('nav.search')"
+          [attr.aria-label]="locale.t('nav.search')"
           class="w-full pl-9 pr-4 py-2 bg-[#F8FAFC] hover:bg-gray-100/80 focus:bg-white border border-gray-200/90 rounded-full text-[13px] text-gray-900 placeholder-[#6B7280] focus:outline-none focus:border-[#274DEA] focus:ring-2 focus:ring-[#274DEA]/15 transition-all"
         />
       </form>
@@ -91,7 +92,7 @@
           </div>
 
           <span class="text-[12px] mt-0.5 tracking-tight whitespace-nowrap">
-            {{ item.label }}
+            {{ navLabel(item.id) }}
           </span>
         </a>
       }
@@ -99,6 +100,14 @@
 
     <!-- DERECHA: Menú "Yo" (Perfil con Avatar, Nombre y Headline automáticos) -->
     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <button
+        type="button"
+        (click)="locale.toggle()"
+        class="px-2.5 py-1.5 rounded-xl text-[12px] font-bold text-[#274DEA] hover:bg-[#274DEA]/10"
+        [attr.aria-label]="locale.t('nav.language')"
+      >
+        {{ locale.locale() === 'en-US' ? 'ES' : 'EN' }}
+      </button>
       @if (isLoggedIn()) {
         <button
           type="button"
@@ -228,7 +237,8 @@
           type="text"
           name="mobileSearchQuery"
           [(ngModel)]="searchQuery"
-          placeholder="Buscar vacantes, empresas o talento..."
+          [placeholder]="locale.t('nav.search')"
+          [attr.aria-label]="locale.t('nav.search')"
           class="w-full pl-9 pr-4 py-2 bg-[#F8FAFC] focus:bg-white border border-gray-200/90 rounded-full text-[13px] text-gray-900 placeholder-[#6B7280] focus:outline-none focus:border-[#274DEA] focus:ring-2 focus:ring-[#274DEA]/15 transition-all"
         />
       </form>
@@ -280,7 +290,7 @@
                   </svg>
                 }
               }
-              <span>{{ item.label }}</span>
+              <span>{{ navLabel(item.id) }}</span>
             </span>
 
             @if (item.id === 'notifications' && displayUnreadNotifications() > 0) {

@@ -8,6 +8,8 @@ import { Navbar } from '../../shared/components/navbar/navbar';
 import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
 import { FeedService } from '../../core/services/feed.service';
 import { JobService } from '../../core/services/job.service';
+import { AgentService } from '../../core/services/agent.service';
+import { LocaleService } from '../../core/i18n/locale.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedPostResponse } from '../../core/models/feed.model';
@@ -79,6 +81,8 @@ export interface AiJobBlueprint {
 export class Dashboard implements OnInit {
   private feedService = inject(FeedService);
   private jobService = inject(JobService);
+  private agentService = inject(AgentService);
+  readonly locale = inject(LocaleService);
   private profileService = inject(ProfileService);
   private authService = inject(AuthService);
   private http = inject(HttpClient);
@@ -211,6 +215,7 @@ export class Dashboard implements OnInit {
   // Modales Postulante vs Reclutador
   selectedJobForAi = signal<JobRecommendationResponse | null>(null);
   isAnalyzingAi = signal(false);
+  aiAnalysis = signal('');
   showValidationModal = signal(false);
 
   // Modales de Funciones Inteligentes IA para el Reclutador
@@ -456,23 +461,67 @@ export class Dashboard implements OnInit {
   }
 
   generateBlueprintFromPrompt(): void {
-    // TODO: Aquí se implementará la lógica de generación y optimización de vacante con IA
-    this.showToast('El motor de IA se conectará en una siguiente fase.', 'info');
+    const prompt = this.aiRolePrompt.trim();
+    if (!prompt) {
+      this.showToast(this.locale.t('ai.empty'), 'warning');
+      return;
+    }
+    this.isAnalyzingAi.set(true);
+    this.agentService.suggest(
+      `Diseña una vacante para este puesto, usando vacantes reales de UNEXT como referencia: ${prompt}`
+    ).subscribe({
+      next: (response) => {
+        const suggestion = response.suggestions?.[0];
+        this.isAnalyzingAi.set(false);
+        if (!suggestion) {
+          this.showToast(this.locale.t('ai.failed'), 'error');
+          return;
+        }
+        this.generatedBlueprint.set({
+          roleTitle: suggestion.roleTitle,
+          suggestedModality: suggestion.suggestedModality,
+          suggestedLevel: suggestion.suggestedExperienceLevel,
+          salaryRange: suggestion.estimatedSalaryRangeSoles,
+          recommendedSkills: suggestion.recommendedSkills ?? [],
+          optimizedDescription: suggestion.optimizedDescription,
+        });
+      },
+      error: (err) => {
+        this.isAnalyzingAi.set(false);
+        this.showToast(readApiError(err, this.locale.t('ai.failed')), 'error');
+      },
+    });
   }
 
   copyBlueprintAndGoToJobs(): void {
-    // TODO: Pasar los parámetros generados por IA al creador de vacantes
+    sessionStorage.setItem('unext.aiJob', JSON.stringify(this.generatedBlueprint()));
     this.showRecruiterOptimizerModal.set(false);
     this.router.navigate(['/recruiter/jobs']);
   }
 
   openAiAnalysis(job: JobRecommendationResponse | undefined): void {
-    // TODO: Aquí se implementará el cálculo detallado de compatibilidad IA para el postulante
     if (!job) {
-      this.showToast('Vista previa de compatibilidad IA (lógica pendiente).', 'info');
+      this.showToast(this.locale.t('ai.failed'), 'info');
       return;
     }
     this.selectedJobForAi.set(job);
+    this.aiAnalysis.set('');
+    this.isAnalyzingAi.set(true);
+    const matched = (job.matchedSkills ?? []).join(', ') || 'ninguna registrada';
+    this.agentService.chat(
+      `Explica en pocas líneas la compatibilidad de este postulante con la vacante "${job.title}" de ${job.companyName}. ` +
+      `Afinidad calculada: ${job.compatibilityPercent ?? 'sin dato'}%. Habilidades que coinciden: ${matched}. ` +
+      `Usa las herramientas para contrastar con las vacantes y habilidades reales.`
+    ).subscribe({
+      next: (response) => {
+        this.isAnalyzingAi.set(false);
+        this.aiAnalysis.set(response.reply || this.locale.t('ai.failed'));
+      },
+      error: (err) => {
+        this.isAnalyzingAi.set(false);
+        this.aiAnalysis.set(readApiError(err, this.locale.t('ai.failed')));
+      },
+    });
   }
 
   // =========================================================================

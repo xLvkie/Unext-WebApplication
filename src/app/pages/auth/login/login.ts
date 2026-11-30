@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { LocaleService } from '../../../core/i18n/locale.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { readApiError } from '../../../core/utils/api-error';
 
@@ -16,6 +17,7 @@ export class Login {
   private authService = inject(AuthService);
   private profileService = inject(ProfileService);
   private router = inject(Router);
+  readonly locale = inject(LocaleService);
 
   email = '';
   password = '';
@@ -30,7 +32,7 @@ export class Login {
 
   onSubmit(): void {
     if (!this.email || !this.password) {
-      this.errorMessage.set('Por favor, completa tu correo y contraseña.');
+      this.errorMessage.set(this.locale.t('login.required'));
       return;
     }
 

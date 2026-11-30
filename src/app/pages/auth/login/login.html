@@ -25,7 +25,7 @@
         Ecosistema Interuniversitario y Laboral
       </span>
       <h2 class="text-3xl lg:text-[40px] font-bold leading-tight mb-5">
-        Conecta tu talento con las mejores oportunidades
+        {{ locale.t('login.hero') }}
       </h2>
       <p class="text-[15px] text-white/85 leading-relaxed font-normal">
         Estudiantes, empresas reclutadoras e instituciones académicas unidos en una sola plataforma con convalidación oficial y matching inteligente.
@@ -70,7 +70,7 @@
 
       <!-- Alerta de Error (Destructive #EF4444) -->
       @if (errorMessage()) {
-        <div class="mb-6 p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444] text-[13px] font-medium flex items-center gap-2.5">
+        <div role="alert" class="mb-6 p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444] text-[13px] font-medium flex items-center gap-2.5">
           <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
@@ -155,7 +155,7 @@
           @if (isLoading()) {
             <span>Iniciando sesión...</span>
           } @else {
-            <span>Iniciar sesión</span>
+            <span>{{ locale.t('login.submit') }}</span>
           }
         </button>
       </form>

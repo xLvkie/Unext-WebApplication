@@ -243,6 +243,39 @@ export class RecruiterJobs implements OnInit {
     this.loadMyJobs();
     this.loadMyAgreements();
     this.loadMarketJobs();
+    this.applyAiDraft();
+  }
+
+  private applyAiDraft(): void {
+    const raw = sessionStorage.getItem('unext.aiJob');
+    if (!raw) return;
+    sessionStorage.removeItem('unext.aiJob');
+    try {
+      const draft = JSON.parse(raw) as {
+        roleTitle?: string;
+        suggestedModality?: string;
+        suggestedLevel?: string;
+        optimizedDescription?: string;
+        recommendedSkills?: string[];
+      };
+      const modality = ['REMOTE', 'HYBRID', 'ONSITE'].includes(draft.suggestedModality ?? '')
+        ? draft.suggestedModality as JobModality
+        : 'HYBRID';
+      const level = ['TRAINEE', 'JUNIOR', 'SEMI_SENIOR', 'SENIOR'].includes(draft.suggestedLevel ?? '')
+        ? draft.suggestedLevel as ExperienceLevel
+        : 'TRAINEE';
+      this.jobForm = {
+        ...this.jobForm,
+        title: draft.roleTitle || this.jobForm.title,
+        description: draft.optimizedDescription || this.jobForm.description,
+        requiredSkills: draft.recommendedSkills ?? [],
+        modality,
+        experienceLevel: level,
+      };
+      this.isJobModalOpen.set(true);
+    } catch {
+      sessionStorage.removeItem('unext.aiJob');
+    }
   }
 
   // =========================================================================
