@@ -1,12 +1,14 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
 import { BioOptimizerButton } from '../../../shared/components/bio-optimizer-button/bio-optimizer-button';
+import { CreatePostModal } from '../../../shared/components/create-post-modal/create-post-modal';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { KebabMenu, KebabMenuItem } from '../../../shared/components/kebab-menu/kebab-menu';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { FeedService } from '../../../core/services/feed.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -16,10 +18,11 @@ import {
   RecruiterProfileResponse,
   RecruiterProfileUpdate
 } from '../../../core/models/profile.model';
-import { FeedPostResponse } from '../../../core/models/feed.model';
+import { FeedPostResponse, maxImportantPostsForRole } from '../../../core/models/feed.model';
 import { JobOffer } from '../../../core/models/job.model';
 import { readApiError } from '../../../core/utils/api-error';
 import { isVideoUrl, resizeImageFile } from '../../../core/utils/file-media';
+import { safeExternalHttpUrl } from '../../../core/utils/safe-url';
 import {
   formatExpirationRemaining as formatExpirationRemainingUtil,
   formatShortDate,
@@ -29,7 +32,15 @@ import {
 @Component({
   selector: 'app-recruiter-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast, BioOptimizerButton],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    BioOptimizerButton,
+    CreatePostModal,
+    UserAvatar,
+    KebabMenu
+  ],
   templateUrl: './recruiter-profile.html'
 })
 export class RecruiterProfile implements OnInit {
@@ -38,22 +49,13 @@ export class RecruiterProfile implements OnInit {
   private authService = inject(AuthService);
   private http = inject(HttpClient);
   readonly directoryService = inject(DirectoryService);
-  private destroyRef = inject(DestroyRef);
+  private toastService = inject(ToastService);
   private router = inject(Router);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
 
   readonly MAX_HEADLINE = 120;
   readonly MAX_BANNER_TEXT = 35;
   readonly MAX_DESCRIPTION = 1500;
-  readonly MAX_IMPORTANT_POSTS = 5;
+  readonly MAX_IMPORTANT_POSTS = maxImportantPostsForRole('RECRUITER');
 
   isLoading = signal(true);
   isSaving = signal(false);
@@ -64,14 +66,18 @@ export class RecruiterProfile implements OnInit {
   isEditModalOpen = signal(false);
   isBannerModalOpen = signal(false);
   isOtpModalOpen = signal(false);
+  isPostModalOpen = signal(false);
+  editingPost = signal<FeedPostResponse | null>(null);
+  togglingPostId = signal<string | null>(null);
 
   // Pestaña activa en la Card Principal de Publicaciones de la Empresa
   postsTab = signal<'IMPORTANT' | 'NORMAL'>('IMPORTANT');
 
+  effectiveLogoUrl = computed(() => this.profile().companyLogoUrl || this.authService.userAvatarUrl());
+
   otpCode = '';
   errorMessage = signal<string | null>(null);
   otpErrorMessage = signal<string | null>(null);
-  toast = signal<ToastData | null>(null);
 
   allCompanyPosts = signal<FeedPostResponse[]>([]);
   companyJobs = signal<JobOffer[]>([]);
@@ -142,6 +148,8 @@ export class RecruiterProfile implements OnInit {
   activeJobsCount = computed(
     () => this.companyJobs().filter((j) => j.isActive !== false).length
   );
+
+  safeWebsiteUrl = computed(() => safeExternalHttpUrl(this.profile().websiteUrl));
 
   suggestedPeers = computed(() =>
     this.directoryService.dailyCommunityPeers(this.profile().userId, 6)
@@ -230,8 +238,11 @@ export class RecruiterProfile implements OnInit {
           this.quickSavePatch({ companyLogoUrl: dataUrl }, 'Logo corporativo actualizado.');
         }
       })
-      .catch(() => {
-        this.showToast('No se pudo procesar la imagen seleccionada.', 'error');
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.',
+          'error'
+        );
       });
   }
 
@@ -250,8 +261,11 @@ export class RecruiterProfile implements OnInit {
           this.isBannerModalOpen.set(false);
         }
       })
-      .catch(() => {
-        this.showToast('No se pudo procesar la imagen seleccionada.', 'error');
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.',
+          'error'
+        );
       });
   }
 
@@ -467,24 +481,59 @@ export class RecruiterProfile implements OnInit {
     });
   }
   // Fijar o desfijar una publicación entre Importantes y Normales
+  openCreatePostModal(): void {
+    this.editingPost.set(null);
+    this.isPostModalOpen.set(true);
+  }
+
+  openEditPostModal(post: FeedPostResponse): void {
+    this.editingPost.set(post);
+    this.isPostModalOpen.set(true);
+  }
+
+  closePostModal(): void {
+    this.isPostModalOpen.set(false);
+    this.editingPost.set(null);
+  }
+
+  onPostCreated(created: FeedPostResponse): void {
+    this.allCompanyPosts.update((list) => [created, ...list]);
+    this.postsTab.set(created.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast(
+      created.isImportant
+        ? 'Publicación importante fijada en el perfil de la empresa y en el feed.'
+        : 'Publicación corporativa compartida (activa por 7 días).',
+      'success'
+    );
+  }
+
+  onPostUpdated(updated: FeedPostResponse): void {
+    this.allCompanyPosts.update((list) =>
+      list.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+    );
+    this.postsTab.set(updated.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast('Publicación corporativa actualizada correctamente.', 'success');
+  }
+
   handleToggleImportantPost(post: FeedPostResponse): void {
-    this.feedService.toggleImportant(post.id).subscribe({
+    if (this.togglingPostId()) return;
+    this.togglingPostId.set(post.id);
+
+    this.feedService.toggleImportant(post.id, !post.isImportant).subscribe({
       next: (updated) => {
+        this.togglingPostId.set(null);
         this.allCompanyPosts.update((list) =>
-          list.map((p) =>
-            p.id === post.id
-              ? { ...p, isImportant: updated.isImportant, expiresAt: updated.expiresAt }
-              : p
-          )
+          list.map((p) => (p.id === post.id ? { ...p, ...updated } : p))
         );
         this.showToast(
           updated.isImportant
-            ? '📌 Publicación movida a Importantes (permanente).'
-            : 'Publicación movida a Publicaciones Normales (expira en 7 días).',
+            ? 'Publicación movida a Importantes (permanente).'
+            : 'Publicación movida a Publicaciones Recientes (expira en 7 días).',
           'info'
         );
       },
       error: (err) => {
+        this.togglingPostId.set(null);
         this.showToast(
           readApiError(err, `Solo puedes tener hasta ${this.MAX_IMPORTANT_POSTS} publicaciones importantes.`),
           'warning'
@@ -519,14 +568,31 @@ export class RecruiterProfile implements OnInit {
     return formatExpirationRemainingUtil(expiresAt, { fallback: '7 días restantes' });
   }
 
-  showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
+  postKebabItems(post: FeedPostResponse): KebabMenuItem[] {
+    return [
+      { id: 'edit', label: 'Editar publicación', icon: 'edit' },
+      {
+        id: 'pin',
+        label: post.isImportant ? 'Quitar de importantes' : 'Destacar publicación',
+        icon: 'pin',
+        variant: 'warning',
+        disabled: this.togglingPostId() === post.id
+      },
+      { id: 'delete', label: 'Eliminar', icon: 'trash', variant: 'danger' }
+    ];
+  }
+
+  handlePostKebabAction(actionId: string, post: FeedPostResponse): void {
+    if (actionId === 'edit') {
+      this.openEditPostModal(post);
+    } else if (actionId === 'pin') {
+      this.handleToggleImportantPost(post);
+    } else if (actionId === 'delete') {
+      this.handleDeletePost(post.id);
     }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4500);
+  }
+
+  showToast(message: string, type: ToastType = 'info'): void {
+    this.toastService.show(message, type, 4500);
   }
 }

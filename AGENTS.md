@@ -22,7 +22,7 @@ Este documento describe con exactitud el estado actual, la arquitectura, las con
   - `prettier`: `^3.8.1`
 - **Testing:**
   - `vitest`: `^5.0.0` y `jsdom`: `^30.0.0` (ejecutados vía `@angular/build:unit-test`).
-- **Librerías de Iconos / UI Externas:** **Ninguna instalada.** Todos los iconos del proyecto son **SVGs inline** (`<svg viewBox="0 0 24 24" ...>`) y emojis puntuales de soporte visual (`📌`, `💼`, `🏛️`, `🏢`, `⚡`, `🎯`, `📜`, `📊`, `🔐`). No se deben importar paquetes externos como Lucide, FontAwesome o Angular Material sin autorización previa.
+- **Librerías de Iconos / UI Externas:** **Ninguna instalada.** Todos los iconos del proyecto son **exclusivamente SVGs inline** (`<svg viewBox="0 0 24 24" ...>` con trazo `stroke-width="1.75"`, `stroke-linecap="round"`, `stroke-linejoin="round"`), sin emojis ni caracteres decorativos en botones, pestañas, badges o cabeceras. No se deben importar paquetes externos como Lucide, FontAwesome o Angular Material sin autorización previa.
 
 ### Configuración de Entornos y Proxy
 - **`src/environments/environment.ts`:**
@@ -47,50 +47,56 @@ src/
 ├── styles.css                                 # Directivas Tailwind, fuente Montserrat y clases @layer components
 ├── main.ts                                    # Bootstrap de la aplicación con appConfig
 └── app/
-    ├── app.config.ts                          # Providers globales: Router, ZoneChangeDetection, HttpClient + jwtInterceptor
+    ├── app.config.ts                          # Providers globales: Router + withViewTransitions(), ZoneChangeDetection, HttpClient + jwtInterceptor
     ├── app.routes.ts                          # Mapa completo de rutas con carga diferida (loadComponent), guards y redirecciones por rol
-    ├── app.ts / app.html / app.css            # Componente raíz (<router-outlet /> + <app-ai-chat-widget />)
+    ├── app.ts / app.html / app.css            # Shell raíz persistente (<app-navbar /> según sesión/ruta, <router-outlet />, <app-toast /> y <app-ai-chat-widget />)
     ├── core/                                  # Lógica transversal, seguridad, contratos de datos y servicios singleton
     │   ├── guards/
-    │   │   ├── auth.guard.ts                  # authGuard (requiere token) y guestGuard (redirige a /feed si ya hay sesión)
+    │   │   ├── auth.guard.ts                  # authGuard (requiere token vigente) y guestGuard (redirige a /feed si ya hay sesión)
     │   │   └── role.guard.ts                  # roleGuard(...allowedRoles: UserRole[]) con fallback a /feed
     │   ├── interceptors/
-    │   │   └── jwt.interceptor.ts             # Inyecta Authorization: Bearer <token> excepto en /api/auth/
+    │   │   └── jwt.interceptor.ts             # Inyecta Bearer JWT únicamente hacia environment.apiUrl (excepto /auth/) y redirige a /login ante 401
     │   ├── models/                            # Interfaces y tipos TypeScript estrictos
     │   │   ├── agent.model.ts                 # Contratos IA: AgentChat*, VoiceChatResponse, BioOptimize*, TalentAnalysis*, JobDesign*, EmployabilityInsights*, AgentUiMessage
     │   │   ├── auth.model.ts                  # UserRole ('POSTULANT' | 'RECRUITER' | 'INSTITUTION'), Session, Login/RegisterRequest
     │   │   ├── chat.model.ts                  # ChatMessage, Contact, Conversation
-    │   │   ├── feed.model.ts                  # FeedPostResponse, FeedPostRequest, FeedCommentResponse
+    │   │   ├── feed.model.ts                  # FeedPostResponse, FeedPostRequest, FeedPostUpdateRequest, FeedPostImportantRequest, FeedCommentResponse y maxImportantPostsForRole()
     │   │   ├── job.model.ts                   # JobOffer, JobApplication, JobRecommendationResponse, RecruiterApplicationItem, AgreementResponse...
     │   │   ├── notification.model.ts          # NotificationCategory, NotificationItem
     │   │   ├── profile.model.ts               # Modelos de perfil y skills para Postulant, Recruiter e Institution
     │   │   └── validation.model.ts            # AcademicVerificationRequest, SkillValidationRequest/Response
-    │   ├── services/                          # Servicios HTTP (@Injectable({ providedIn: 'root' }))
-    │   │   ├── agent.service.ts               # Cliente REST /api/agent/* (chat, sendVoiceMessage, suggest, optimizeBio, analyzePostulantTalent, designJob, generateEmployabilityInsights)
-    │   │   ├── auth.service.ts                # Login, registro, decodificación JWT, Signals de sesión y rol, localStorage
+    │   ├── services/                          # Servicios HTTP y de UI (@Injectable({ providedIn: 'root' }))
+    │   │   ├── agent.service.ts               # Cliente REST /api/agent/* + signal openChatRequested() para abrir el widget desde Bento Menu
+    │   │   ├── auth.service.ts                # Login, registro, decodificación JWT y validación de claim exp, Signals de sesión/rol y caché localStorage de identidad visual
     │   │   ├── chat.service.ts                # Bandeja (/messages/inbox), historial (/messages/history/:id) y envío (/messages/send)
     │   │   ├── connection.service.ts          # Grafo social (/connections/overview, status, request, accept, remove, follow)
-    │   │   ├── directory.service.ts           # Directorio unificado (forkJoin de los 3 roles), caché reactiva de nombres/avatares y peers diarios
-    │   │   ├── feed.service.ts                # CRUD de posts del muro (/feed), likes, comentarios y fijado de publicaciones importantes
+    │   │   ├── directory.service.ts           # Directorio unificado (forkJoin de los 3 roles), estado isLoading/hasLoaded, caché de nombres/avatares y peers diarios
+    │   │   ├── feed.service.ts                # CRUD completo de posts (/feed: crear, PUT editar, likes, comentarios, PATCH /important) con normalización isImportant/important
     │   │   ├── job.service.ts                 # Buscador público (/jobs), recomendaciones, postulaciones y panel privado (/recruiter/jobs, agreements)
-    │   │   ├── notification.service.ts        # Notificaciones (/notifications) con polling automático cada 10s y unreadCount computed
-    │   │   ├── profile.service.ts             # CRUD de perfiles (/profiles/{role}/me), skills, vistas públicas y verificación OTP organizacional
+    │   │   ├── notification.service.ts        # Notificaciones (/notifications) con polling automático cada 10s, limpieza al expirar/cerrar sesión y unreadCount computed
+    │   │   ├── profile.service.ts             # CRUD de perfiles (/profiles/{role}/me), sincronización de caché de identidad vía tap(), skills, vistas públicas y verificación OTP
+    │   │   ├── toast.service.ts               # Cola ordenada global de notificaciones toast (signal<ToastItem[]>, máx. 5) con salida animada (200 ms)
     │   │   └── validation.service.ts          # Solicitudes de verificación académica y validación de skills (/validations)
-    │   └── utils/                             # Funciones puras utilitarias
+    │   └── utils/                             # Funciones puras utilitarias y de seguridad
     │       ├── api-error.ts                   # readApiError(): normaliza errores HTTP (0, 401, 403, strings o JSON detail/message)
-    │       ├── file-media.ts                  # resizeImageFile() en Canvas (JPEG 0.86), readFileAsDataUrl(), processFeedMediaFile() (máx 8MB)
+    │       ├── file-media.ts                  # Validación por magic bytes (detectFileSignature/assertFileMagicBytes), resizeImageFile() a .webp (fallback JPEG), readFileAsDataUrl(), processFeedMediaFileDetailed() y estimateDataUrlBytes()
     │       ├── format.ts                      # toDate() (soporta ISO string y arrays de Spring Boot), formatMoney() (PEN), formatPosted(), initials()
-    │       └── labels.ts                      # Diccionarios de traducción a español (modalityLabel, experienceLabel, applicationLabel, roleLabel...)
+    │       ├── labels.ts                      # Diccionarios de traducción a español (modalityLabel, experienceLabel, applicationLabel, roleLabel...)
+    │       └── safe-url.ts                    # safePdfResourceUrl() estricto (data:application/pdf;base64,), safeExternalHttpUrl() y isSafeDownloadUrl() anti-XSS
     ├── shared/                                # Componentes UI reutilizables entre páginas
     │   └── components/
-    │       ├── ai-chat-widget/                # AiChatWidget: asistente flotante por rol con texto, voz multiplataforma (/agent/voice) y síntesis TTS
-    │       ├── alert-modal/                   # Modal de confirmación/alerta con variantes ('warning' | 'info' | 'danger')
+    │       ├── ai-chat-widget/                # AiChatWidget: asistente flotante estático (app-ai-fab / app-ai-panel) por rol con texto, voz multiplataforma (/agent/voice), TTS y apertura remota
+    │       ├── alert-modal/                   # Modal de confirmación/alerta con variantes ('warning' | 'info' | 'danger') y animación de entrada
     │       ├── bio-optimizer-button/          # BioOptimizerButton (.btn-match): optimizador IA de biografía/descripción con vista previa
-    │       ├── navbar/                        # Barra superior sticky adaptativa por rol, buscador global inteligente y polling de notificaciones
-    │       ├── profile-cv-card/               # Tarjeta de subida, vista previa PDF en iframe seguro (DomSanitizer) y descarga de CV
-    │       ├── profile-sidebar/               # Barra lateral de perfiles (Publicaciones importantes fijadas + Personas sugeridas en la red)
-    │       ├── profile-skills-card/           # Tarjeta de habilidades técnicas, selector de Top Skills (★ máx 3) y estado de sello institucional
-    │       └── toast/                         # Notificación flotante (bottom-right) con variantes ('success' | 'info' | 'warning' | 'error')
+    │       ├── breadcrumbs/                   # Breadcrumbs: ruta jerárquica navegable con icono Home SVG para vistas internas
+    │       ├── create-post-modal/             # CreatePostModal: modal reutilizable de creación/edición de posts con adjuntos optimizados (.webp/GIF/video) y toggle Importante
+    │       ├── kebab-menu/                    # KebabMenu: menú contextual SVG vertical de 3 puntos (Editar, Destacar/Fijar, Eliminar) con cierre al click exterior / Escape
+    │       ├── navbar/                        # Barra superior sticky persistente (app-navbar en app.html), adaptativa por rol, Menú Hamburguesa (< lg), Bento Menu IA 3×3 y buscador inteligente
+    │       ├── profile-cv-card/               # Tarjeta de subida, vista previa PDF validada con safePdfResourceUrl() y descarga segura de CV
+    │       ├── profile-sidebar/               # Barra lateral de perfiles (Publicaciones importantes fijadas + Personas sugeridas con UserAvatar)
+    │       ├── profile-skills-card/           # Tarjeta de habilidades técnicas, selector de Top Skills (estrella SVG máx 3) y sello institucional
+    │       ├── toast/                         # Pila global estática de notificaciones toast (app-toast-stack, top-20 right-4 z-50) con animaciones CSS de entrada/salida y barra de progreso
+    │       └── user-avatar/                   # UserAvatar: avatar sin parpadeo (Skeleton mientras carga, imagen real, iniciales solo ante ausencia confirmada)
     └── pages/                                 # Vistas principales enrutadas
         ├── auth/
         │   ├── login/                         # login.ts / login.html
@@ -117,13 +123,16 @@ src/
 ### Estructura de Componentes y Control Flow
 - **100% Standalone Components:** Todos los componentes declaran `standalone: true` e importan directamente sus dependencias (`CommonModule`, `FormsModule`, `RouterLink`, etc.). No existen `NgModules`.
 - **Inyección de Dependencias:** Se utiliza exclusivamente la función `inject()` de `@angular/core` como propiedades de clase (`private authService = inject(AuthService);`), nunca inyección por constructor.
-- **Inputs y Outputs basados en Signals:** Los componentes compartidos (`Navbar`, `Toast`, `AlertModal`, `ProfileCvCard`, `ProfileSidebar`, `ProfileSkillsCard`, `BioOptimizerButton`) utilizan las funciones modernas `input<T>()` y `output<T>()` de `@angular/core` en lugar de los decoradores tradicionales `@Input()` y `@Output()`. También se usa `viewChild<ElementRef>(...)` en `Messages` y `AiChatWidget`.
+- **Inputs y Outputs basados en Signals:** Los componentes compartidos (`Navbar`, `UserAvatar`, `Breadcrumbs`, `KebabMenu`, `AlertModal`, `ProfileCvCard`, `ProfileSidebar`, `ProfileSkillsCard`, `BioOptimizerButton`, `CreatePostModal`) utilizan las funciones modernas `input<T>()` y `output<T>()` de `@angular/core` en lugar de los decoradores tradicionales `@Input()` y `@Output()`. También se usa `viewChild<ElementRef>(...)` en `Messages` y `AiChatWidget`.
 - **Ciclo de Vida y Limpieza (`DestroyRef`):** En componentes con recursos de navegador o temporizadores (como `AiChatWidget`), se utiliza `DestroyRef.onDestroy(...)` junto con `Subscription` / `takeUntilDestroyed()` para liberar `MediaRecorder`, pistas de `MediaStream`, `window.speechSynthesis` y temporizadores.
 - **Control Flow Moderno en Plantillas:** Las vistas HTML utilizan exclusivamente la sintaxis nativa `@if / @else`, `@for (...; track ...)` (con bloques `@empty`) y `@switch / @case`.
 
-### Gestión de Estado Reactivo
+### Gestión de Estado Reactivo, Navegación y Hidratación Sin Parpadeo
 - **Signals (`signal`, `computed`, `effect`):**
-  - Todo el estado local de las vistas (listas de datos, banderas de carga `isLoading`, pestañas activas `activeTab`, modales abiertos, filtros y notificaciones `toast`) se modela con `signal<T>()`.
+  - Todo el estado local de las vistas (listas de datos, banderas de carga `isLoading`, pestañas activas `activeTab`, modales abiertos y filtros) se modela con `signal<T>()`.
+  - **Cola Global de Toasts (`ToastService` + `<app-toast />`):** Montada una sola vez en `app.html` (`unext-static-toast fixed top-20 right-4 sm:right-6 z-50`), gestiona hasta 5 alertas apiladas con animación CSS de entrada (`slideInRight`), barra de progreso y animación de salida (`fadeOutRight`, `200 ms`) antes de eliminarse del `signal<ToastItem[]>([])`.
+  - **Transiciones Nativas Aisladas y `Navbar` Persistente (`withViewTransitions()`):** Configurado en `provideRouter(routes, withViewTransitions())` dentro de `app.config.ts`. `<app-navbar />` y `<app-ai-chat-widget />` se montan de forma persistente dentro de `app.html` mediante `@if (showNavbar())` y `@defer (on immediate)` (con un `@placeholder` `h-16` para `Navbar`), manteniendo el bundle inicial estrictamente por debajo de `500 kB`, ocultándolos en `/login` y `/register` y reaccionando vía `effect()` a `authService.session()` y `Router.events`. En `src/styles.css`, `::view-transition-old/new(root)` y los grupos estáticos (`app-navbar`, `app-ai-fab`, `app-ai-panel`, `app-toast-stack`) mantienen `animation: none` y orden `z-index` superior, mientras únicamente `main` (`view-transition-name: page-content`) ejecuta la transición suave (`130ms` salida / `180ms` entrada). Además, `html { scrollbar-gutter: stable; }` y los enlaces de ancho constante (`font-medium` invariable + `shrink-0` en `<nav>`) evitan cualquier salto horizontal entre páginas largas y vistas de altura fija (`JobSearch`, `Messages`).
+  - **Hidratación de Avatar e Identidad Sin Parpadeo:** `AuthService` persiste exclusivamente en `localStorage` (sin cookies para compatibilidad cross-domain Netlify/Render, envuelto en `try/catch`) las claves `unext_avatar_url`, `unext_display_name` y `unext_user_headline`, actualizadas automáticamente vía `tap()` en `ProfileService`. `UserAvatar` y los Skeleton Loaders geométricos muestran pulso suave mientras `isLoading()` / `directoryService.isLoading()` está activo, evitando destellos de iniciales falsas antes de responder la API.
   - Los derivados de UI (contadores, listas filtradas, iniciales, validaciones de permisos, textos seguros de banners) se calculan de forma declarativa mediante `computed(() => ...)`.
   - Se utiliza `effect()` junto con `untracked()` en páginas como `JobSearch` y `Messages` para reaccionar automáticamente a cambios en `this.auth.session()`.
 - **RxJS (`Observable`, `forkJoin`, `interval`, `takeUntilDestroyed`):**
@@ -136,21 +145,27 @@ src/
   1. **`FormsModule` + `[(ngModel)]`** sobre objetos planos tipados en el componente (ej. `form: PostulantProfileRequest`, `jobForm: JobOfferRequest`, `agreementForm: AgreementCreateRequest`) o propiedades primitivas (`email`, `password`, `newPostContent`), validando manualmente en el método `onSubmit()` / `save*()`.
   2. **Bindings directos con Signals** en buscadores y filtros reactivos (`[value]="keyword()"` + `(input)="onKeyword($event)"`), como en `JobSearch` y `Messages`.
 - **Procesamiento Client-Side de Archivos (`file-media.ts`):**
-  - Los avatares/logos se redimensionan en el navegador con HTML5 Canvas a **400×400 px** (`resizeImageFile(file, 400, 400)`, JPEG calidad 0.86) y las portadas/banners a **1584×396 px** antes de enviarse como DataURL Base64 al backend.
-  - Los documentos (CV en PDF/DOC/DOCX hasta 5 MB, evidencias académicas hasta 5 MB, convenios hasta 6 MB y multimedia de feed hasta 8 MB) se convierten a DataURL con `readFileAsDataUrl()` o `processFeedMediaFile()`.
+  - Los avatares/logos se redimensionan en el navegador con HTML5 Canvas a **400×400 px** (`resizeImageFile(file, 400, 400, 0.80)`) y las portadas/banners a **1584×396 px**, codificados automáticamente en **`.webp`** (`canvas.toDataURL('image/webp', 0.80)`) con fallback seguro a `image/jpeg` si el navegador no soporta codificación WebP.
+  - Para publicaciones (`processFeedMediaFileDetailed()` / `processFeedMediaFile()`):
+    - **Imágenes estáticas (`.jpg`, `.jpeg`, `.png`, `.webp`):** se aceptan hasta **15 MB**, se redimensionan proporcionalmente a máx. **1280 px** de lado y se convierten a **`.webp`** (`0.80`, con reintento a `0.68` si supera `5 MB`).
+    - **GIFs animados (`.gif`):** detectados por `image/gif` o extensión `.gif` para **evitar Canvas** y conservar la animación, validando un límite máximo de **4 MB**.
+    - **Videos (`.mp4`, `.webm`):** validan duración máxima de **60 s**; los archivos `> 4 MB` (hasta `25 MB` de entrada) intentan compresión ligera en cliente a `video/webm` (`720 px` de ancho máx., `24 fps`, `900 kbps`) mediante `<video>` + `<canvas>` + `MediaRecorder` con reporte de progreso (`MediaProcessingProgress`), exigiendo un máximo final de **8 MB**.
+  - **Validación Binaria por Magic Bytes (`detectFileSignature` / `assertFileMagicBytes`):** Antes de leer o convertir cualquier archivo subido en `resizeImageFile()`, `readFileAsDataUrl(..., allowedSignatures)` y `processFeedMediaFileDetailed()`, se inspeccionan los primeros 32 bytes mediante `file.slice(0, 32).arrayBuffer()` para confirmar su firma real (`%PDF`, `PNG`, `JPEG`, `GIF87a/89a`, `RIFF....WEBP`, `ftyp` MP4, `EBML` WebM, `OLE2` DOC y `PK` DOCX), bloqueando archivos renombrados o scripts encubiertos.
+  - Los documentos (CV en PDF/DOC/DOCX hasta 5 MB, evidencias académicas/skills en PDF o imagen hasta 5 MB y convenios hasta 6 MB) se validan y convierten a DataURL con `readFileAsDataUrl()`.
 
-### Comunicación HTTP, Seguridad y Sesión de los 3 Roles
+### Comunicación HTTP, Seguridad Frontend y Sesión de los 3 Roles
 - **`HttpClient` e Interceptor (`jwtInterceptor`):**
   - Configurado en `app.config.ts` mediante `provideHttpClient(withInterceptors([jwtInterceptor]))`.
-  - `jwtInterceptor` lee `localStorage.getItem('unext_token')` y clona la petición agregando el header `Authorization: Bearer ${token.trim()}` a todas las solicitudes cuya URL **no** contenga `/api/auth/`.
-- **Gestión de Sesión (`AuthService`):**
+  - `jwtInterceptor` adjunta `Authorization: Bearer <token>` **exclusivamente** a peticiones dirigidas a `environment.apiUrl` (o rutas relativas `/api/` de mismo origen, excluyendo `/auth/`), evitando cualquier fuga del JWT hacia dominios externos.
+  - Ante respuestas `401 Unauthorized` desde rutas protegidas de la API, ejecuta `authService.logout()`, notifica la expiración con `ToastService` (si había sesión activa) y redirige a `/login` con `replaceUrl: true`.
+- **Gestión de Sesión y Expiración JWT (`AuthService`):**
   - Maneja 3 roles definidos por `UserRole = 'POSTULANT' | 'RECRUITER' | 'INSTITUTION'`.
-  - Al iniciar sesión o registrarse, decodifica el payload del JWT (`window.atob`) como respaldo y persiste en `localStorage` cuatro claves oficiales:
-    - `unext_token`
-    - `unext_role`
-    - `unext_user_id`
-    - `unext_profile_completed`
-  - Expone los signals reactivos `currentUserRole` y `session`.
+  - Al leer o decodificar el JWT desde `localStorage` (`loadStoredSession()`, `getToken()`, `getStoredRole()`), `AuthService.isTokenExpired()` inspecciona el claim `exp` (`payload.exp * 1000 <= Date.now()`) y limpia automáticamente la sesión si el token venció; `NotificationService` detiene el polling reactivamente mediante `effect()`.
+  - Persiste exclusivamente en `localStorage` (sin cookies para despliegue cross-domain) las claves `unext_token`, `unext_role`, `unext_user_id`, `unext_profile_completed` junto con la caché visual `unext_avatar_url`, `unext_display_name` y `unext_user_headline`.
+- **Prevención XSS, Sanitización de PDFs y Enlaces Externos (`safe-url.ts`):**
+  - `safePdfResourceUrl()` valida estrictamente que el documento comience por `data:application/pdf;base64,` con carga base64 válida antes de llamar a `DomSanitizer.bypassSecurityTrustResourceUrl(...)` (usada en `ProfileCvCard` y `PublicPosProfile`, cero llamadas directas fuera de `safe-url.ts`).
+  - `safeExternalHttpUrl()` e `isSafeDownloadUrl()` validan sitios web externos, evidencias y descargas (`http(s)://` o DataURLs seguros de PDF/DOC/DOCX/imagen) en `InstitutionPortal`, `RecruiterJobs`, `PostulantProfile`, `PublicPosProfile`, `RecruiterProfile` y `PublicRecProfile`.
+  - Auditoría confirmada sin uso de `[innerHTML]`, `outerHTML`, `document.write` ni `eval` en todo `src/app/`, y todos los enlaces `<a target="_blank">` incluyen obligatoriamente `rel="noopener noreferrer"`.
 - **Guards (`authGuard`, `guestGuard`, `roleGuard`):**
   - `authGuard`: Permite el paso si existe `authService.getToken()`; de lo contrario redirige a `/login`.
   - `guestGuard`: Protege `/login` y `/register`; si el usuario ya tiene token, lo redirige a `/feed`.
@@ -201,16 +216,21 @@ UNEXT posee una identidad visual limpia estilo red profesional moderna (inspirad
   - `.btn-match`: Botón para acciones de **Inteligencia Artificial / Match** (`bg-[#C3A7FF] hover:bg-[#B392F8] text-[#2E1065] font-semibold rounded-xl px-4 py-2.5`).
   - `.btn-institutional`: Botón verde esmeralda para acreditaciones y acciones institucionales (`bg-[#059669] hover:bg-[#047857] text-white font-semibold rounded-xl px-4 py-2.5`).
   - `.btn-destructive`: Botón rojo de eliminación/rechazo (`bg-[#EF4444] hover:bg-[#DC2626] text-white font-semibold rounded-xl px-4 py-2.5`).
-- **Tarjetas (Cards):**
-  - Clase utilitaria `.card` (`rounded-xl border border-line bg-white shadow-card` donde `shadow-card` es `0 8px 24px rgba(44, 77, 230, 0.08)`).
-  - Patrón directo en vistas: `bg-white rounded-2xl border border-gray-200/80 shadow-xs p-5` (o `p-6`).
+- **Tarjetas y Pestañas Estandarizadas:**
+  - `.unext-card`: Superficie principal unificada (`bg-white rounded-2xl border border-gray-200/80 shadow-sm`).
+  - `.unext-tabs`: Contenedor de pestañas segmentadas (`flex items-center gap-1.5 overflow-x-auto no-scrollbar`).
+  - Se conserva `.card` (`rounded-xl border border-line bg-white shadow-card`) como soporte heredado.
 - **Campos de Formulario:**
   - Clase `.field` o patrón `w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-[15px] text-gray-900 placeholder-[#6B7280]/60 focus:outline-none focus:border-[#274DEA] focus:ring-2 focus:ring-[#274DEA]/15 transition-all`.
-- **Badges de Icono (`.icon-badge-*`):**
+- **Badges de Estado e Icono:**
+  - `.badge-verified` (`bg-[#ECFDF5] text-[#059669]` + SVG check), `.badge-important` (`bg-[#FEF3C7] text-[#B45309]` + SVG pin), `.badge-ai` (`bg-[#C3A7FF]/35 text-[#2E1065]` + SVG spark/rayo).
   - `.icon-badge-success` (`bg-[#DCFCE7] text-[#10B981]`), `.icon-badge-warning` (`bg-[#FEF3C7] text-[#F59E0B]`), `.icon-badge-info` (`bg-[#DBEAFE] text-[#274DEA]`), `.icon-badge-error` (`bg-[#FEE2E2] text-[#EF4444]`).
-- **Modales y Animaciones:**
-  - Overlay estándar: `fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4`.
-  - Caja del modal: `bg-white rounded-2xl max-w-md (o max-w-lg) w-full p-6 shadow-2xl border border-gray-100 animate-fade-in`.
+- **Jerarquía de Capas (`z-index`), Modales y Animaciones (`src/styles.css`):**
+  - `html`: `scrollbar-gutter: stable;` para mantener un ancho constante entre páginas con scroll vertical y vistas de altura fija (`JobSearch`, `Messages`).
+  - `Navbar`: `sticky top-0 z-40` (montado como shell persistente en `app.html` con `.unext-static-navbar` y `font-medium` constante en enlaces; incluye Menú Hamburguesa `< lg` con `.animate-drawer-in` y Bento Menu 3×3 para accesos IA).
+  - `AiChatWidget`: `fixed bottom-5 right-5 z-40` (`.unext-static-ai-fab` / `.unext-static-ai-panel`, nunca se solapa con notificaciones ni modales).
+  - `Toast` (`app-toast` global): `fixed top-20 right-4 sm:right-6 z-50` (`.unext-static-toast`) con `.animate-toast-in` (`slideInRight`), `.animate-toast-out` (`fadeOutRight` 200 ms) y `.animate-toast-progress`.
+  - Modales: Backdrop `fixed inset-0 z-50 ... animate-modal-backdrop` fuera de `<main>` (evitando conflictos de stacking con `view-transition-name: page-content`) y contenedor `.animate-modal-panel` (escala suave `0.96 -> 1`), con tarjetas animables vía `.animate-card-enter` y soporte para `prefers-reduced-motion`.
 - **Layouts y Breakpoints Responsivos:**
   - Contenedor principal: `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8`.
   - Breakpoints estándar de Tailwind: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`, usado para el grid de 3 columnas `lg:grid-cols-12` con `lg:col-span-3` + `lg:col-span-6` + `lg:col-span-3`), y `xl` (`1280px`, usado en `.job-split` `xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]` y `window.matchMedia('(min-width: 1280px)')` en `JobSearch`).
@@ -268,6 +288,22 @@ UNEXT posee una identidad visual limpia estilo red profesional moderna (inspirad
 
 ---
 
+### Sistema de Publicaciones Importantes, Edición Directa y Multimedia (`CreatePostModal` + `FeedService`)
+
+- **Contrato Normalizado (`feed.model.ts` y `feed.service.ts`):**
+  - `FeedService` consume `/api/feed`, `/api/feed/{postId}` (`PUT` con `FeedPostUpdateRequest`), `/api/feed/{postId}/important` (`PATCH` enviando `FeedPostImportantRequest { isImportant }` cuando corresponde) y `/api/feed/{postId}` (`DELETE`).
+  - Toda respuesta recibida se normaliza en `FeedService.normalizePost()` asegurando `isImportant: Boolean(raw.isImportant ?? raw.important)`, `mediaUrls: Array.isArray(...) ? ... : []` y `expiresAt: normalizedImportant ? null : raw.expiresAt`.
+  - Límites de publicaciones importantes permanentes centralizados en `maxImportantPostsForRole(role)`: **`3` (`POSTULANT`)**, **`5` (`RECRUITER`)** y **`6` (`INSTITUTION`)**.
+- **Modal Reutilizable (`src/app/shared/components/create-post-modal/create-post-modal.ts` y `.html`):**
+  - Componente `CreatePostModal` (`<app-create-post-modal>`) que soporta creación y edición (`editingPost`) con el sistema de diseño UNEXT (`rounded-2xl`, `backdrop-blur-xs`, `.btn-primary`, badges ámbar `#FEF3C7`/`#B45309` y SVGs inline).
+  - Permite redactar texto (máx. `3000` caracteres), adjuntar hasta 4 archivos procesados con `processFeedMediaFileDetailed()` (barra de progreso, badge de formato/peso optimizado y vista previa inmediata) y alternar **"Destacar como Publicación Importante (Permanente)"** mostrando cupos usados vs. disponibles según el rol.
+- **Integración en Perfiles Propios, Perfiles Públicos y Dashboard:**
+  - `PostulantProfile`, `RecruiterProfile` e `InstitutionProfile` abren `CreatePostModal` directamente desde *"Crear publicación"* (sin redirigir a `/feed`), separan limpiamente las pestañas **Publicaciones Importantes** (permanentes) vs. **Publicaciones Recientes** (7 días), y ofrecen acciones reactivas en Signals para **crear, editar, destacar/quitar destacado y eliminar** sin recargar la página.
+  - `PublicPosProfile`, `PublicRecProfile` y `PublicInstProfile` muestran la separación entre destacadas (badge dorado/ámbar) y recientes, seleccionando automáticamente la pestaña `'NORMAL'` cuando el perfil visitado solo tiene actividad reciente.
+  - `Dashboard` utiliza `processFeedMediaFileDetailed()` en el compositor del feed e incorpora `CreatePostModal` para editar publicaciones propias en línea junto a los botones de fijar y eliminar.
+
+---
+
 ### Integración Oficial de IA Generativa y Chat por Voz (Implementado)
 
 El frontend consume exclusivamente los endpoints REST bajo `/api/agent/**` (nunca `/mcp`), aprovechando `jwtInterceptor` para adjuntar automáticamente el token JWT.
@@ -284,7 +320,7 @@ El frontend consume exclusivamente los endpoints REST bajo `/api/agent/**` (nunc
      - `generateEmployabilityInsights(req?)` → `POST /api/agent/institution/employability-insights`
 
 2. **Asistente IA Flotante con Voz Multiplataforma (`src/app/shared/components/ai-chat-widget/`):**
-   - Montado globalmente en `app.ts` / `app.html` (`<app-ai-chat-widget />`) y visible únicamente cuando `authService.session()?.token` está activo (`toast.html` ajustado a `bottom-24` para evitar solapamientos).
+   - Montado globalmente de forma persistente en `app.ts` / `app.html` (`<app-ai-chat-widget />` vía `@defer (on immediate)` en `bottom-5 right-5 z-40`) y visible únicamente cuando `showNavbar()` está activo (`authService.session()?.token` fuera de `/login` y `/register`), mientras la pila global de notificaciones `<app-toast />` se posiciona en `top-20 right-4 sm:right-6 z-50` sin solapamiento.
    - **Chat de Texto y Contexto por Rol:** Sugerencias rápidas diferenciadas para `POSTULANT`, `RECRUITER` e `INSTITUTION`, historial en sesión con reinicio reactivo al cambiar `userId` (`effect()`) y errores normalizados con `readApiError()`.
    - **Entrada por Voz Multiplataforma (Windows, macOS, Linux):**
      - Signals de estado: `isRecording`, `recordingSeconds` (con `formattedRecordingTime`, límite de `120s` / `10 MB`), `voiceError` e `isProcessingVoice`.

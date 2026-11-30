@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     font-family: 'Montserrat', sans-serif;
@@ -38,9 +42,28 @@
     @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/20;
   }
 
-  /* Por definir */
   .card {
     @apply rounded-xl border border-line bg-white shadow-card;
+  }
+
+  .unext-card {
+    @apply bg-white rounded-2xl border border-gray-200/80 shadow-sm hover:border-[#274DEA]/30 hover:shadow-md transition-all duration-200;
+  }
+
+  .unext-tabs {
+    @apply flex items-center gap-1.5 overflow-x-auto no-scrollbar;
+  }
+
+  .badge-verified {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669] border border-[#059669]/20;
+  }
+
+  .badge-important {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B]/30;
+  }
+
+  .badge-ai {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#C3A7FF]/25 text-[#2E1065] border border-[#C3A7FF];
   }
 
   .job-split {
@@ -62,5 +85,240 @@
 
   .icon-badge-error {
     @apply w-10 h-10 rounded-2xl bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Transiciones nativas aisladas: solo anima main (page-content); Navbar, IA y Toasts permanecen estáticos */
+main {
+  view-transition-name: page-content;
+}
+
+.unext-static-navbar {
+  view-transition-name: app-navbar;
+}
+
+.unext-static-ai-fab {
+  view-transition-name: app-ai-fab;
+}
+
+.unext-static-ai-panel {
+  view-transition-name: app-ai-panel;
+}
+
+.unext-static-toast {
+  view-transition-name: app-toast-stack;
+}
+
+@keyframes viewFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+::view-transition-group(root),
+::view-transition-group(app-navbar),
+::view-transition-group(app-ai-fab),
+::view-transition-group(app-ai-panel),
+::view-transition-group(app-toast-stack),
+::view-transition-group(page-content) {
+  animation: none;
+}
+
+::view-transition-group(page-content) {
+  z-index: 10;
+}
+
+::view-transition-group(app-navbar) {
+  z-index: 40;
+}
+
+::view-transition-group(app-ai-fab),
+::view-transition-group(app-ai-panel) {
+  z-index: 45;
+}
+
+::view-transition-group(app-toast-stack) {
+  z-index: 50;
+}
+
+::view-transition-old(root),
+::view-transition-old(app-navbar),
+::view-transition-old(app-ai-fab),
+::view-transition-old(app-ai-panel),
+::view-transition-old(app-toast-stack) {
+  display: none;
+  animation: none;
+}
+
+::view-transition-new(root),
+::view-transition-new(app-navbar),
+::view-transition-new(app-ai-fab),
+::view-transition-new(app-ai-panel),
+::view-transition-new(app-toast-stack) {
+  animation: none;
+}
+
+::view-transition-old(page-content) {
+  animation: viewFadeOut 130ms ease-out both;
+}
+
+::view-transition-new(page-content) {
+  animation: viewFadeIn 180ms ease-out both;
+}
+
+/* Animaciones de Toast, Modales, Cards y Drawers */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes fadeOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+}
+
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.7;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 200ms ease-out both;
+}
+
+.animate-toast-in {
+  animation: slideInRight 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-out {
+  animation: fadeOutRight 200ms ease-in forwards;
+}
+
+.animate-toast-progress {
+  transform-origin: left;
+  animation-name: toastProgress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.animate-modal-backdrop {
+  animation: modalBackdropIn 180ms ease-out both;
+}
+
+.animate-modal-panel {
+  animation: modalPanelIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-card-enter {
+  animation: cardEnter 240ms ease-out both;
+}
+
+.animate-drawer-in {
+  animation: drawerSlideIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page-content),
+  ::view-transition-new(page-content),
+  .animate-fade-in,
+  .animate-toast-in,
+  .animate-toast-out,
+  .animate-modal-backdrop,
+  .animate-modal-panel,
+  .animate-card-enter,
+  .animate-drawer-in {
+    animation-duration: 1ms !important;
   }
 }

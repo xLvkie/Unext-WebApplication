@@ -2,9 +2,10 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
 import { AlertModal } from '../../../shared/components/alert-modal/alert-modal';
+import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { FeedService } from '../../../core/services/feed.service';
 import {
@@ -26,7 +27,7 @@ import { isVideoUrl } from '../../../core/utils/file-media';
 @Component({
   selector: 'app-public-inst-profile',
   standalone: true,
-  imports: [CommonModule, RouterLink, Navbar, Toast, AlertModal],
+  imports: [CommonModule, RouterLink, AlertModal, Breadcrumbs, UserAvatar],
   templateUrl: './public-inst-profile.html'
 })
 export class PublicInstProfile implements OnInit {
@@ -37,16 +38,8 @@ export class PublicInstProfile implements OnInit {
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
   private destroyRef = inject(DestroyRef);
+  private toastService = inject(ToastService);
   readonly directoryService = inject(DirectoryService);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
 
   isLoading = signal(true);
   isActionLoading = signal(false);
@@ -63,7 +56,12 @@ export class PublicInstProfile implements OnInit {
 
   isRestrictionModalOpen = signal(false);
   restrictionModalMessage = signal('');
-  toast = signal<ToastData | null>(null);
+
+  breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    { label: 'Inicio', route: '/feed' },
+    { label: 'Mi Red', route: '/directory' },
+    { label: this.isLoading() ? 'Cargando institución...' : (this.profile().name || 'Institución') }
+  ]);
 
   allInstitutionPosts = signal<FeedPostResponse[]>([]);
 
@@ -145,7 +143,12 @@ export class PublicInstProfile implements OnInit {
 
         if (data.userId) {
           this.feedService.getPostsByUser(data.userId).subscribe({
-            next: (posts) => this.allInstitutionPosts.set(posts),
+            next: (posts) => {
+              this.allInstitutionPosts.set(posts);
+              this.postsTab.set(
+                posts.some((p) => p.isImportant) || posts.length === 0 ? 'IMPORTANT' : 'NORMAL'
+              );
+            },
             error: () => this.allInstitutionPosts.set([])
           });
 
@@ -241,13 +244,6 @@ export class PublicInstProfile implements OnInit {
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-    }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4000);
+    this.toastService.show(message, type, 4000);
   }
 }

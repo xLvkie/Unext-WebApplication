@@ -1,7 +1,5 @@
-<app-navbar/>
-
-<section class="h-[calc(100vh-4rem)] bg-surface p-3 sm:p-4">
-  <div class="card flex h-full overflow-hidden">
+<main class="h-[calc(100vh-4rem)] bg-surface p-3 sm:p-4">
+  <div class="unext-card flex h-full overflow-hidden">
     <aside
       class="w-full flex-col border-line md:w-[340px] md:border-r"
       [class.flex]="!selected()"
@@ -14,15 +12,18 @@
           <p class="text-xs text-ink-muted">Conversaciones con tu red</p>
         </div>
         <button
-          class="grid h-10 w-10 place-items-center rounded-full bg-primary text-white"
+          class="group relative grid h-10 w-10 place-items-center rounded-full bg-primary text-white hover:bg-[#1E3BB8] transition"
           type="button"
-          title="Nuevo chat con mis conexiones"
+          aria-label="Nuevo chat con mis conexiones"
           (click)="togglePeoplePicker()"
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 20h9"></path>
             <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
           </svg>
+          <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+            Nuevo chat
+          </span>
         </button>
       </header>
 
@@ -32,7 +33,7 @@
 
       <!-- Desplegable del botón del lápiz: SOLO conexiones confirmadas de Mi Red -->
       @if (showPeople()) {
-        <div class="border-y border-line bg-primary-soft/40 px-3 py-3">
+        <div class="border-y border-line bg-primary-soft/40 px-3 py-3 animate-fade-in">
           <p class="mb-1.5 text-[11px] font-bold text-primary">
             Mis conexiones en Mi Red ({{ people().length }})
           </p>
@@ -50,13 +51,12 @@
                 type="button"
                 (click)="openConversation(person.userId)"
               >
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-white overflow-hidden border border-line">
-                  @if (person.avatarUrl) {
-                    <img [src]="person.avatarUrl" [alt]="person.name" class="h-full w-full object-cover" />
-                  } @else {
-                    {{ initialsOf(person.name) }}
-                  }
-                </span>
+                <app-user-avatar
+                  [src]="person.avatarUrl"
+                  [name]="person.name"
+                  size="sm"
+                  [loading]="directory.isLoading()"
+                />
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-semibold">{{ person.name }}</span>
                   <span class="block truncate text-xs text-ink-muted">{{ person.kind }} · {{ person.subtitle }}</span>
@@ -69,9 +69,12 @@
                 </p>
                 <a
                   routerLink="/directory"
-                  class="inline-block text-xs font-bold text-primary hover:underline"
+                  class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
                 >
-                  Ir a Mi Red para conectar →
+                  <span>Ir a Mi Red para conectar</span>
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14M13 5l7 7-7 7" />
+                  </svg>
                 </a>
               </div>
             }
@@ -85,7 +88,20 @@
         } @else if (error()) {
           <p class="mx-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{{ error() }}</p>
         } @else if (loading() && visibleConversations().length === 0) {
-          <p class="px-4 py-8 text-center text-sm text-ink-muted">Cargando conversaciones…</p>
+          <div class="divide-y divide-line">
+            @for (skeleton of [1, 2, 3, 4, 5]; track skeleton) {
+              <div class="flex items-center gap-3 px-4 py-3 animate-pulse">
+                <div class="h-11 w-11 rounded-full bg-gray-200 shrink-0"></div>
+                <div class="min-w-0 flex-1 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="h-3.5 w-32 rounded bg-gray-200"></div>
+                    <div class="h-2.5 w-10 rounded bg-gray-100"></div>
+                  </div>
+                  <div class="h-3 w-44 rounded bg-gray-100"></div>
+                </div>
+              </div>
+            }
+          </div>
         } @else if (visibleConversations().length === 0) {
           <p class="px-4 py-8 text-center text-sm text-ink-muted">Todavía no tienes chats. Empieza uno con el botón del lápiz arriba.</p>
         } @else {
@@ -97,13 +113,12 @@
               (click)="openConversation(conversation.userId)"
             >
               <!-- Avatar de la conversación con Foto Real o Iniciales -->
-              <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white overflow-hidden border border-line">
-                @if (conversation.avatarUrl) {
-                  <img [src]="conversation.avatarUrl" [alt]="conversation.name" class="h-full w-full object-cover" />
-                } @else {
-                  {{ initialsOf(conversation.name) }}
-                }
-              </span>
+              <app-user-avatar
+                [src]="conversation.avatarUrl"
+                [name]="conversation.name"
+                size="md"
+                [loading]="directory.isLoading()"
+              />
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
                   <span class="truncate text-sm font-semibold">{{ conversation.name }}</span>
@@ -125,15 +140,23 @@
     <section class="min-w-0 flex-1 flex-col bg-[#F4F7FB] md:flex" [class.hidden]="!selected()" [class.flex]="!!selected()">
       @if (selected(); as conversation) {
         <header class="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
-          <button class="text-sm font-semibold text-primary md:hidden" type="button" (click)="selectedId.set(null)">←</button>
+          <button
+            class="p-1.5 rounded-lg text-primary hover:bg-primary/5 md:hidden transition"
+            type="button"
+            aria-label="Volver a conversaciones"
+            (click)="selectedId.set(null)"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+          </button>
           <!-- Avatar en la cabecera del chat activo con Foto Real o Iniciales -->
-          <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold text-white overflow-hidden border border-line">
-            @if (conversation.avatarUrl) {
-              <img [src]="conversation.avatarUrl" [alt]="conversation.name" class="h-full w-full object-cover" />
-            } @else {
-              {{ initialsOf(conversation.name) }}
-            }
-          </span>
+          <app-user-avatar
+            [src]="conversation.avatarUrl"
+            [name]="conversation.name"
+            size="md"
+            [loading]="directory.isLoading()"
+          />
           <div class="min-w-0">
             <h2 class="truncate text-sm font-bold">{{ conversation.name }}</h2>
             <p class="text-xs text-ink-muted">{{ context(conversation.contextType) || 'Chat directo' }}</p>
@@ -200,4 +223,4 @@
       }
     </section>
   </div>
-</section>
+</main>

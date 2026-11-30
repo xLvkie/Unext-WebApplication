@@ -3,8 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
+import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
+import { KebabMenu, KebabMenuItem } from '../../../shared/components/kebab-menu/kebab-menu';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { JobService } from '../../../core/services/job.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { ConnectionService } from '../../../core/services/connection.service';
@@ -34,6 +36,7 @@ import {
   institutionInitials as computeInstitutionInitials
 } from '../../../core/utils/format';
 import { readFileAsDataUrl } from '../../../core/utils/file-media';
+import { isSafeDownloadUrl } from '../../../core/utils/safe-url';
 import {
   applicationLabel,
   experienceLabel,
@@ -45,7 +48,7 @@ export type RecruiterJobsTab = 'MY_JOBS' | 'AGREEMENTS' | 'MARKET_EXPLORER';
 @Component({
   selector: 'app-recruiter-jobs',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast],
+  imports: [CommonModule, FormsModule, RouterLink, Breadcrumbs, KebabMenu, UserAvatar],
   templateUrl: './recruiter-jobs.html'
 })
 export class RecruiterJobs implements OnInit {
@@ -54,20 +57,26 @@ export class RecruiterJobs implements OnInit {
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
   private agentService = inject(AgentService);
+  private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
   readonly router = inject(Router);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
 
   activeTab = signal<RecruiterJobsTab>('MY_JOBS');
+
+  breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tabLabel =
+      this.activeTab() === 'AGREEMENTS'
+        ? 'Convenios Emitidos'
+        : this.activeTab() === 'MARKET_EXPLORER'
+          ? 'Explorar Mercado'
+          : 'Mis Vacantes';
+    return [
+      { label: 'Inicio', route: '/feed' },
+      { label: 'Reclutamiento' },
+      { label: tabLabel }
+    ];
+  });
 
   isLoadingJobs = signal(true);
   isLoadingApplicants = signal(false);
@@ -147,8 +156,6 @@ export class RecruiterJobs implements OnInit {
     minSalary: 1200,
     maxSalary: 2000
   };
-
-  toast = signal<ToastData | null>(null);
 
   activeJobsCount = computed(
     () => this.myJobs().filter((j) => j.isActive !== false).length
@@ -408,13 +415,15 @@ export class RecruiterJobs implements OnInit {
     }
 
     try {
-      const result = await readFileAsDataUrl(file);
+      const result = await readFileAsDataUrl(file, ['pdf', 'doc', 'docx']);
       this.agreementForm.documentUrl = result.dataUrl;
       this.agreementFileName.set(result.fileName);
       this.agreementFileSize.set(result.fileSizeLabel);
       this.agreementFormError.set(null);
-    } catch {
-      this.agreementFormError.set('No se pudo procesar el archivo seleccionado.');
+    } catch (err) {
+      this.agreementFormError.set(
+        err instanceof Error ? err.message : 'No se pudo procesar el archivo seleccionado.'
+      );
     }
   }
 
@@ -449,7 +458,7 @@ export class RecruiterJobs implements OnInit {
         this.isAgreementModalOpen.set(false);
         this.myAgreements.update((list) => [created, ...list]);
         this.showToast(
-          '📜 ¡Convenio de prácticas registrado y enviado a la universidad del alumno para su firma!',
+          '¡Convenio de prácticas registrado y enviado a la universidad del alumno para su firma!',
           'success'
         );
       },
@@ -464,16 +473,38 @@ export class RecruiterJobs implements OnInit {
 
   downloadAgreementDocument(agreement: AgreementResponse): void {
     if (!agreement.documentUrl) return;
+    if (!isSafeDownloadUrl(agreement.documentUrl)) {
+      this.showToast('El enlace del documento del convenio no es seguro.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = agreement.documentUrl;
+    link.href = agreement.documentUrl.trim();
     link.download = `${agreement.title.replace(/\s+/g, '_')}.pdf`;
     link.click();
   }
 
   agreementStatusBadge(status: AgreementStatus): string {
-    if (status === 'APPROVED') return '✓ Aprobado por Universidad';
-    if (status === 'REJECTED') return '✕ Rechazado por Universidad';
-    return '⏳ Pendiente de firma institucional';
+    if (status === 'APPROVED') return 'Aprobado por Universidad';
+    if (status === 'REJECTED') return 'Rechazado por Universidad';
+    return 'Pendiente de firma institucional';
+  }
+
+  jobKebabItems(job: JobOffer): KebabMenuItem[] {
+    const items: KebabMenuItem[] = [
+      { id: 'edit', label: 'Editar condiciones', icon: 'edit' }
+    ];
+    if (job.isActive !== false) {
+      items.push({ id: 'close', label: 'Cerrar vacante', icon: 'close', variant: 'danger' });
+    }
+    return items;
+  }
+
+  handleJobKebabAction(actionId: string, job: JobOffer): void {
+    if (actionId === 'edit') {
+      this.openEditJobModal(job);
+    } else if (actionId === 'close') {
+      this.handleCloseJobOffer(job);
+    }
   }
 
   // =========================================================================
@@ -764,7 +795,7 @@ export class RecruiterJobs implements OnInit {
           );
         } else if (newStatus === 'ACCEPTED') {
           this.showToast(
-            `🎉 ¡${candidate.firstName} ${candidate.lastName} ha sido CONTRATADO en la vacante!`,
+            `¡${candidate.firstName} ${candidate.lastName} ha sido CONTRATADO en la vacante!`,
             'success'
           );
         } else if (newStatus === 'REJECTED') {
@@ -802,8 +833,12 @@ export class RecruiterJobs implements OnInit {
       this.showToast('Este candidato aún no ha adjuntado un archivo de CV en su perfil.', 'warning');
       return;
     }
+    if (!isSafeDownloadUrl(cvUrl)) {
+      this.showToast('El enlace del CV del candidato no es válido.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = cvUrl;
+    link.href = cvUrl.trim();
     link.download = cvName;
     link.click();
   }
@@ -876,13 +911,6 @@ export class RecruiterJobs implements OnInit {
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-    }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4200);
+    this.toastService.show(message, type, 4200);
   }
 }

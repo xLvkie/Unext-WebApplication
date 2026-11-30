@@ -110,6 +110,16 @@ export class AiChatWidget {
     });
 
     effect(() => {
+      const trigger = this.agentService.openChatRequested();
+      untracked(() => {
+        if (trigger > 0 && this.isAuthenticated()) {
+          this.isOpen.set(true);
+          this.scrollToBottom();
+        }
+      });
+    });
+
+    effect(() => {
       const userId = this.authService.session()?.userId ?? null;
       untracked(() => {
         if (this.lastUserId !== userId) {

@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subscription, catchError, interval, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -19,6 +19,15 @@ export class NotificationService {
   readonly unreadCount = computed(
     () => this.notifications().filter((n) => !n.isRead).length
   );
+
+  constructor() {
+    effect(() => {
+      if (!this.authService.session()?.token) {
+        this.stopPolling();
+        this.notifications.set([]);
+      }
+    });
+  }
 
   /**
    * Inicia la sincronización automática en segundo plano (cada 10s)

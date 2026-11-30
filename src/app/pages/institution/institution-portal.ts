@@ -2,18 +2,21 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { Navbar } from '../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
+import { Breadcrumbs, BreadcrumbItem } from '../../shared/components/breadcrumbs/breadcrumbs';
+import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../core/services/toast.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AgentService } from '../../core/services/agent.service';
 import { EmployabilityInsightsResponse } from '../../core/models/agent.model';
 import { InstitutionProfileResponse } from '../../core/models/profile.model';
 import { readApiError } from '../../core/utils/api-error';
+import { isSafeDownloadUrl, safeExternalHttpUrl } from '../../core/utils/safe-url';
 
 export interface DetailedStudentItem {
   postulantId: string;
@@ -77,7 +80,7 @@ export interface TopCompanyItem {
 @Component({
   selector: 'app-institution-portal',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast],
+  imports: [CommonModule, FormsModule, RouterLink, Breadcrumbs, UserAvatar],
   templateUrl: './institution-portal.html'
 })
 export class InstitutionPortal implements OnInit {
@@ -87,17 +90,24 @@ export class InstitutionPortal implements OnInit {
   private profileService = inject(ProfileService);
   private authService = inject(AuthService);
   private agentService = inject(AgentService);
+  private toastService = inject(ToastService);
   private destroyRef = inject(DestroyRef);
+  private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
+  breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const labelMap: Record<string, string> = {
+      students: 'Acreditar Alumnos',
+      skills: 'Validar Habilidades',
+      agreements: 'Convenios Corporativos',
+      analytics: 'Métricas de Empleabilidad'
+    };
+    return [
+      { label: 'Inicio', route: '/feed' },
+      { label: 'Gestión Académica' },
+      { label: labelMap[this.activeTab()] || 'Portal Institucional' }
+    ];
+  });
 
   // Estados de carga
   isLoading = signal(true);
@@ -148,8 +158,6 @@ export class InstitutionPortal implements OnInit {
 
   // Filtros de Convenios
   agreementSearchTerm = signal('');
-
-  toast = signal<ToastData | null>(null);
 
   // Acciones en proceso
   processingStudentId = signal<string | null>(null);
@@ -278,6 +286,13 @@ export class InstitutionPortal implements OnInit {
       this.router.navigate(['/login']);
       return;
     }
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const tab = params.get('tab');
+      if (tab === 'students' || tab === 'skills' || tab === 'agreements' || tab === 'analytics') {
+        this.activeTab.set(tab);
+      }
+    });
 
     this.loadInstitutionData();
     this.loadStudentsData();
@@ -657,14 +672,41 @@ export class InstitutionPortal implements OnInit {
     this.sortBy.set('time_desc');
   }
 
-  showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
+  safeEvidenceLink(url?: string | null): string | null {
+    return safeExternalHttpUrl(url);
+  }
+
+  isDataEvidence(url?: string | null): boolean {
+    const trimmed = url?.trim();
+    return Boolean(trimmed && trimmed.startsWith('data:') && isSafeDownloadUrl(trimmed));
+  }
+
+  downloadSkillEvidence(sk: DetailedSkillValidation): void {
+    const url = sk.evidenceUrl?.trim();
+    if (!url || !isSafeDownloadUrl(url)) {
+      this.showToast('El enlace o archivo de evidencia no tiene un formato seguro.', 'error');
+      return;
     }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4500);
+
+    const mimeMatch = /^data:([^;]+);base64,/i.exec(url);
+    const mime = mimeMatch?.[1]?.toLowerCase() || '';
+    const ext = mime.includes('pdf')
+      ? 'pdf'
+      : mime.includes('png')
+        ? 'png'
+        : mime.includes('webp')
+          ? 'webp'
+          : mime.includes('jpeg')
+            ? 'jpg'
+            : 'pdf';
+
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Evidencia_${(sk.skillName || 'habilidad').replace(/\s+/g, '_')}.${ext}`;
+    link.click();
+  }
+
+  showToast(message: string, type: ToastType = 'info'): void {
+    this.toastService.show(message, type, 4500);
   }
 }

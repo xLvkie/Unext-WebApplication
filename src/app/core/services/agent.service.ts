@@ -30,6 +30,11 @@ export class AgentService {
   readonly isLoading = computed(() => this.activeRequests() > 0);
   readonly error = signal<string | null>(null);
   readonly pendingJobBlueprint = signal<JobBlueprintSuggestion | null>(null);
+  readonly openChatRequested = signal(0);
+
+  requestOpenChat(): void {
+    this.openChatRequested.update((n) => n + 1);
+  }
 
   chat(message: string): Observable<AgentChatResponse> {
     const payload: AgentChatRequest = { message: message.trim() };

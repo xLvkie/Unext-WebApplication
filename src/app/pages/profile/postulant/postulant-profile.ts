@@ -1,13 +1,15 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
 import { AlertModal } from '../../../shared/components/alert-modal/alert-modal';
 import { ProfileSkillsCard } from '../../../shared/components/profile-skills-card/profile-skills-card';
 import { ProfileCvCard } from '../../../shared/components/profile-cv-card/profile-cv-card';
 import { BioOptimizerButton } from '../../../shared/components/bio-optimizer-button/bio-optimizer-button';
+import { CreatePostModal } from '../../../shared/components/create-post-modal/create-post-modal';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { KebabMenu, KebabMenuItem } from '../../../shared/components/kebab-menu/kebab-menu';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { ValidationService } from '../../../core/services/validation.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -30,8 +32,9 @@ import {
 } from '../../../core/models/validation.model';
 import { readApiError } from '../../../core/utils/api-error';
 import { isVideoUrl, readFileAsDataUrl, resizeImageFile } from '../../../core/utils/file-media';
+import { isSafeDownloadUrl } from '../../../core/utils/safe-url';
 import { FeedService } from '../../../core/services/feed.service';
-import { FeedPostResponse } from '../../../core/models/feed.model';
+import { FeedPostResponse, maxImportantPostsForRole } from '../../../core/models/feed.model';
 
 @Component({
   selector: 'app-postulant-profile',
@@ -40,12 +43,13 @@ import { FeedPostResponse } from '../../../core/models/feed.model';
     CommonModule,
     FormsModule,
     RouterLink,
-    Navbar,
-    Toast,
     AlertModal,
     ProfileSkillsCard,
     ProfileCvCard,
-    BioOptimizerButton
+    BioOptimizerButton,
+    CreatePostModal,
+    UserAvatar,
+    KebabMenu
   ],
   templateUrl: './postulant-profile.html'
 })
@@ -56,22 +60,13 @@ export class PostulantProfile implements OnInit {
   readonly directoryService = inject(DirectoryService);
   private router = inject(Router);
   private feedService = inject(FeedService);
-  private destroyRef = inject(DestroyRef);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
+  private toastService = inject(ToastService);
 
   readonly MAX_HEADLINE = 120;
   readonly MAX_BANNER_TEXT = 35;
   readonly MAX_BIO = 1000;
   readonly MAX_TOP_SKILLS = 3;
-  readonly MAX_IMPORTANT_POSTS = 3;
+  readonly MAX_IMPORTANT_POSTS = maxImportantPostsForRole('POSTULANT');
 
   isLoading = signal(true);
   isSaving = signal(false);
@@ -80,6 +75,11 @@ export class PostulantProfile implements OnInit {
   // Pestaña activa en la Card 5 de Publicaciones (Importantes vs Normales)
   postsTab = signal<'IMPORTANT' | 'NORMAL'>('IMPORTANT');
   allMyPosts = signal<FeedPostResponse[]>([]);
+  isPostModalOpen = signal(false);
+  editingPost = signal<FeedPostResponse | null>(null);
+  togglingPostId = signal<string | null>(null);
+
+  effectiveAvatarUrl = computed(() => this.profile().avatarUrl || this.authService.userAvatarUrl());
 
   importantPosts = computed(() =>
     this.allMyPosts().filter((p) => Boolean(p.isImportant))
@@ -100,7 +100,6 @@ export class PostulantProfile implements OnInit {
   errorMessage = signal<string | null>(null);
   academicError = signal<string | null>(null);
   skillValidationError = signal<string | null>(null);
-  toast = signal<ToastData | null>(null);
 
   institutions = signal<InstitutionSummary[]>([]);
   validations = signal<SkillValidationResponse[]>([]);
@@ -322,13 +321,15 @@ export class PostulantProfile implements OnInit {
       return;
     }
 
-    readFileAsDataUrl(file)
+    readFileAsDataUrl(file, ['pdf', 'png', 'jpeg', 'webp'])
       .then(({ dataUrl, fileName }) => {
         this.academicForm.academicEvidenceUrl = dataUrl;
         this.academicForm.academicEvidenceName = fileName;
       })
-      .catch(() => {
-        this.academicError.set('No se pudo leer el documento adjuntado.');
+      .catch((err) => {
+        this.academicError.set(
+          err instanceof Error ? err.message : 'No se pudo leer el documento adjuntado.'
+        );
       });
   }
 
@@ -411,13 +412,15 @@ export class PostulantProfile implements OnInit {
   onSkillEvidenceFileSelected(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    readFileAsDataUrl(file)
+    readFileAsDataUrl(file, ['pdf', 'png', 'jpeg', 'webp'])
       .then(({ dataUrl, fileName }) => {
         this.skillValidationForm.evidenceUrl = dataUrl;
         this.skillValidationForm.evidenceFileName = fileName;
       })
-      .catch(() => {
-        this.skillValidationError.set('No se pudo leer el archivo de evidencia.');
+      .catch((err) => {
+        this.skillValidationError.set(
+          err instanceof Error ? err.message : 'No se pudo leer el archivo de evidencia.'
+        );
       });
   }
 
@@ -469,8 +472,11 @@ export class PostulantProfile implements OnInit {
           this.quickSavePatch({ avatarUrl: dataUrl }, 'Foto de perfil actualizada.');
         }
       })
-      .catch(() => {
-        this.showToast('No se pudo procesar la imagen seleccionada.', 'error');
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.',
+          'error'
+        );
       });
   }
 
@@ -489,8 +495,11 @@ export class PostulantProfile implements OnInit {
           this.isBannerModalOpen.set(false);
         }
       })
-      .catch(() => {
-        this.showToast('No se pudo procesar la imagen de portada.', 'error');
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen de portada.',
+          'error'
+        );
       });
   }
 
@@ -525,7 +534,7 @@ export class PostulantProfile implements OnInit {
       return;
     }
 
-    readFileAsDataUrl(file)
+    readFileAsDataUrl(file, ['pdf', 'doc', 'docx'])
       .then(({ dataUrl, fileName, fileSizeLabel }) => {
         this.form.cvUrl = dataUrl;
         this.form.cvFileName = fileName;
@@ -538,16 +547,23 @@ export class PostulantProfile implements OnInit {
           );
         }
       })
-      .catch(() => {
-        this.showToast('No se pudo leer el archivo de CV.', 'error');
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo leer el archivo de CV.',
+          'error'
+        );
       });
   }
 
   downloadOrOpenCv(): void {
     const url = this.profile().cvUrl;
     if (!url) return;
+    if (!isSafeDownloadUrl(url)) {
+      this.showToast('El archivo de CV no es seguro para descargar.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = url;
+    link.href = url.trim();
     link.download = this.profile().cvFileName || `CV-${this.fullName()}.pdf`;
     link.click();
   }
@@ -718,24 +734,59 @@ export class PostulantProfile implements OnInit {
   }
 
   // Gestión de Publicaciones Importantes vs Normales
+  openCreatePostModal(): void {
+    this.editingPost.set(null);
+    this.isPostModalOpen.set(true);
+  }
+
+  openEditPostModal(post: FeedPostResponse): void {
+    this.editingPost.set(post);
+    this.isPostModalOpen.set(true);
+  }
+
+  closePostModal(): void {
+    this.isPostModalOpen.set(false);
+    this.editingPost.set(null);
+  }
+
+  onPostCreated(created: FeedPostResponse): void {
+    this.allMyPosts.update((list) => [created, ...list]);
+    this.postsTab.set(created.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast(
+      created.isImportant
+        ? 'Publicación importante fijada en tu perfil y en el feed.'
+        : 'Publicación compartida (activa por 7 días).',
+      'success'
+    );
+  }
+
+  onPostUpdated(updated: FeedPostResponse): void {
+    this.allMyPosts.update((list) =>
+      list.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+    );
+    this.postsTab.set(updated.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast('Publicación actualizada correctamente.', 'success');
+  }
+
   handleToggleImportantPost(post: FeedPostResponse): void {
-    this.feedService.toggleImportant(post.id).subscribe({
+    if (this.togglingPostId()) return;
+    this.togglingPostId.set(post.id);
+
+    this.feedService.toggleImportant(post.id, !post.isImportant).subscribe({
       next: (updated) => {
+        this.togglingPostId.set(null);
         this.allMyPosts.update((list) =>
-          list.map((p) =>
-            p.id === post.id
-              ? { ...p, isImportant: updated.isImportant, expiresAt: updated.expiresAt }
-              : p
-          )
+          list.map((p) => (p.id === post.id ? { ...p, ...updated } : p))
         );
         this.showToast(
           updated.isImportant
-            ? '📌 Publicación fijada en Importantes (permanente).'
-            : 'Publicación movida a Publicaciones Normales (expira en 7 días).',
+            ? 'Publicación fijada en Importantes (permanente).'
+            : 'Publicación movida a Publicaciones Recientes (expira en 7 días).',
           'info'
         );
       },
       error: (err) => {
+        this.togglingPostId.set(null);
         this.showToast(
           readApiError(
             err,
@@ -773,14 +824,31 @@ export class PostulantProfile implements OnInit {
     return formatExpirationRemainingUtil(expiresAt, { fallback: '7 días restantes' });
   }
 
-  showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
+  postKebabItems(post: FeedPostResponse): KebabMenuItem[] {
+    return [
+      { id: 'edit', label: 'Editar publicación', icon: 'edit' },
+      {
+        id: 'pin',
+        label: post.isImportant ? 'Quitar de importantes' : 'Destacar publicación',
+        icon: 'pin',
+        variant: 'warning',
+        disabled: this.togglingPostId() === post.id
+      },
+      { id: 'delete', label: 'Eliminar', icon: 'trash', variant: 'danger' }
+    ];
+  }
+
+  handlePostKebabAction(actionId: string, post: FeedPostResponse): void {
+    if (actionId === 'edit') {
+      this.openEditPostModal(post);
+    } else if (actionId === 'pin') {
+      this.handleToggleImportantPost(post);
+    } else if (actionId === 'delete') {
+      this.handleDeletePost(post.id);
     }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4500);
+  }
+
+  showToast(message: string, type: ToastType = 'info'): void {
+    this.toastService.show(message, type, 4500);
   }
 }

@@ -1,6 +1,6 @@
 @if (isOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 animate-fade-in text-center space-y-4">
+  <div class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 animate-modal-panel text-center space-y-4">
       <div
         [ngClass]="{
           'bg-[#FEF3C7] text-[#F59E0B]': variant() === 'warning',

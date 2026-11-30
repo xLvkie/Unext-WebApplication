@@ -3,9 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
 import { AlertModal } from '../../shared/components/alert-modal/alert-modal';
+import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../core/services/toast.service';
 import {
   ConnectionService,
   NetworkOverview,
@@ -24,25 +24,17 @@ export type SegmentFilter = 'ALL' | 'POSTULANT' | 'RECRUITER' | 'INSTITUTION';
 @Component({
   selector: 'app-network',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast, AlertModal],
+  imports: [CommonModule, FormsModule, RouterLink, AlertModal, UserAvatar],
   templateUrl: './network.html'
 })
 export class Network implements OnInit {
   private connectionService = inject(ConnectionService);
   private feedService = inject(FeedService);
   private authService = inject(AuthService);
+  private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
   readonly router = inject(Router);
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-      }
-    });
-  }
 
   currentRole = computed(() => this.authService.getStoredRole() || 'POSTULANT');
   isLoading = signal(true);
@@ -82,7 +74,6 @@ export class Network implements OnInit {
   // Modal de restricción de conexión (ej. Postulante -> Empresa sin haber postulado)
   isRestrictionModalOpen = signal(false);
   restrictionMessage = signal('');
-  toast = signal<ToastData | null>(null);
 
   // Lista activa dentro de la Card 1 según la pestaña seleccionada
   activeManagementList = computed<NetworkPersonCard[]>(() => {
@@ -171,10 +162,7 @@ export class Network implements OnInit {
     }
 
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const search = params.get('search');
-      if (search) {
-        this.searchQuery.set(search);
-      }
+      this.searchQuery.set(params.get('search') ?? '');
     });
 
     this.loadNetworkData();
@@ -352,13 +340,6 @@ export class Network implements OnInit {
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-    }
-    this.toast.set({ message, type });
-    this.toastTimer = setTimeout(() => {
-      this.toast.set(null);
-      this.toastTimer = null;
-    }, 4000);
+    this.toastService.show(message, type);
   }
 }

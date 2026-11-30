@@ -1,0 +1,23 @@
+@if (loading() && !src()) {
+  <span
+    aria-hidden="true"
+    [ngClass]="[sizeClass(), shapeClass()]"
+    class="inline-block shrink-0 bg-gray-200 animate-pulse border border-gray-200/70"
+  ></span>
+} @else {
+  <span
+    [ngClass]="[sizeClass(), shapeClass(), toneClass()]"
+    class="inline-flex items-center justify-center font-bold border overflow-hidden shrink-0 select-none"
+  >
+    @if (src() && !imgFailed()) {
+      <img
+        [src]="src()"
+        [alt]="name() || 'Avatar'"
+        (error)="onAvatarError()"
+        class="w-full h-full object-cover block"
+      />
+    } @else {
+      <span>{{ initialsText() }}</span>
+    }
+  </span>
+}

@@ -58,12 +58,36 @@
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" (click)="downloadClick.emit()" class="p-2 rounded-lg text-[#274DEA] hover:bg-[#274DEA]/10">
-            ⬇
-          </button>
-          <button type="button" (click)="removeClick.emit()" class="p-2 rounded-lg text-gray-400 hover:text-[#EF4444]">
-            ✕
-          </button>
+          <div class="relative group">
+            <button
+              type="button"
+              (click)="downloadClick.emit()"
+              aria-label="Descargar CV"
+              class="p-2 rounded-lg text-[#274DEA] hover:bg-[#274DEA]/10 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+            </button>
+            <span role="tooltip" class="pointer-events-none absolute right-0 bottom-full mb-1 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50">
+              Descargar CV
+            </span>
+          </div>
+          <div class="relative group">
+            <button
+              type="button"
+              (click)="removeClick.emit()"
+              aria-label="Eliminar CV"
+              class="p-2 rounded-lg text-gray-400 hover:text-[#EF4444] hover:bg-[#FEE2E2]/50 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+            <span role="tooltip" class="pointer-events-none absolute right-0 bottom-full mb-1 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50">
+              Eliminar CV
+            </span>
+          </div>
         </div>
       </div>
     </div>

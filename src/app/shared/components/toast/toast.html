@@ -1,25 +1,64 @@
-@if (toast(); as t) {
-  <div class="fixed bottom-24 right-6 z-50 animate-fade-in">
-    <div
-      [ngClass]="{
-        'bg-[#10B981] text-white': t.type === 'success',
-        'bg-[#274DEA] text-white': t.type === 'info',
-        'bg-[#F59E0B] text-white': t.type === 'warning',
-        'bg-[#EF4444] text-white': t.type === 'error'
-      }"
-      class="px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-[13px] font-semibold max-w-md border border-white/20"
-    >
-      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-      </svg>
-      <span class="flex-1">{{ t.message }}</span>
-      <button
-        type="button"
-        (click)="dismiss.emit()"
-        class="text-white/80 hover:text-white text-xs font-bold ml-1"
+@if (toastService.toasts().length > 0) {
+  <div
+    aria-live="polite"
+    aria-atomic="false"
+    class="unext-static-toast fixed top-20 right-4 sm:right-6 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] sm:w-auto sm:min-w-[300px] sm:max-w-sm pointer-events-none"
+  >
+    @for (t of toastService.toasts(); track t.id) {
+      <div
+        role="status"
+        [ngClass]="{
+          'bg-[#10B981] text-white': t.type === 'success',
+          'bg-[#274DEA] text-white': t.type === 'info',
+          'bg-[#F59E0B] text-white': t.type === 'warning',
+          'bg-[#EF4444] text-white': t.type === 'error',
+          'animate-toast-in': !t.leaving,
+          'animate-toast-out': t.leaving
+        }"
+        class="pointer-events-auto relative overflow-hidden px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-[13px] font-semibold border border-white/20"
       >
-        ✕
-      </button>
-    </div>
+        @switch (t.type) {
+          @case ('success') {
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          }
+          @case ('warning') {
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+          }
+          @case ('error') {
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          }
+          @default {
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          }
+        }
+
+        <span class="flex-1 leading-snug break-words">{{ t.message }}</span>
+
+        <button
+          type="button"
+          (click)="dismissToast(t.id)"
+          title="Cerrar notificación"
+          aria-label="Cerrar notificación"
+          class="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition shrink-0"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+
+        <div
+          class="absolute bottom-0 left-0 right-0 h-0.5 bg-white/45 animate-toast-progress"
+          [style.animation-duration.ms]="t.durationMs"
+        ></div>
+      </div>
+    }
   </div>
 }

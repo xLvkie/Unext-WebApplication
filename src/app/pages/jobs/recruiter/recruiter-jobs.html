@@ -1,11 +1,9 @@
-<!-- NAVBAR SUPERIOR AUTOMÁTICO -->
-<app-navbar />
-
 <main class="min-h-screen bg-[#F4F2EE]/60 pb-16">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
+    <app-breadcrumbs [items]="breadcrumbs()" />
 
     <!-- CABECERA SUPERIOR + CONMUTADOR DE MODOS + BOTÓN PUBLICAR VACANTE -->
-    <header class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <header class="unext-card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#274DEA]/10 text-[#274DEA]">
@@ -24,16 +22,19 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div class="p-1 rounded-full bg-[#F8FAFC] border border-gray-200 flex items-center">
+        <div class="unext-tabs overflow-x-auto no-scrollbar">
           <button
             type="button"
             (click)="switchToTab('MY_JOBS')"
             [ngClass]="activeTab() === 'MY_JOBS'
               ? 'bg-[#274DEA] text-white font-bold shadow-2xs'
               : 'text-gray-600 hover:text-gray-900 font-semibold'"
-            class="px-4 py-1.5 rounded-full text-xs transition"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
           >
-            🏢 Mis Vacantes ({{ myJobs().length }})
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01" />
+            </svg>
+            <span>Mis Vacantes ({{ myJobs().length }})</span>
           </button>
           <button
             type="button"
@@ -41,9 +42,13 @@
             [ngClass]="activeTab() === 'MARKET_EXPLORER'
               ? 'bg-[#274DEA] text-white font-bold shadow-2xs'
               : 'text-gray-600 hover:text-gray-900 font-semibold'"
-            class="px-4 py-1.5 rounded-full text-xs transition"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
           >
-            🌐 Explorar vacantes de otras empresas
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            <span>Explorar mercado</span>
           </button>
           <button
             type="button"
@@ -51,18 +56,25 @@
             [ngClass]="activeTab() === 'AGREEMENTS'
               ? 'bg-[#059669] text-white font-bold shadow-2xs'
               : 'text-gray-600 hover:text-gray-900 font-semibold'"
-            class="px-4 py-1.5 rounded-full text-xs transition"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
           >
-            📜 Convenios Emitidos ({{ myAgreements().length }})
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+            </svg>
+            <span>Convenios Emitidos ({{ myAgreements().length }})</span>
           </button>
         </div>
 
         <button
           type="button"
           (click)="openCreateJobModal()"
-          class="px-5 py-2.5 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition"
+          class="btn-institutional rounded-full text-xs flex items-center gap-1.5"
         >
-          <span>+ Publicar nueva vacante</span>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Publicar nueva vacante</span>
         </button>
       </div>
     </header>
@@ -75,22 +87,33 @@
 
         <!-- COLUMNA IZQUIERDA (lg:col-span-4): LISTA DE MIS VACANTES -->
         <aside class="lg:col-span-4 space-y-3">
-          <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-4">
+          <div class="unext-card p-4">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-[15px] font-bold text-gray-900">Mis Convocatorias</h2>
               <button
                 type="button"
                 (click)="loadMyJobs()"
-                class="text-xs font-bold text-[#274DEA] hover:underline"
+                class="inline-flex items-center gap-1 text-xs font-bold text-[#274DEA] hover:underline"
               >
-                ↻ Actualizar
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <path d="M21 3v6h-6" />
+                </svg>
+                <span>Actualizar</span>
               </button>
             </div>
 
             @if (isLoadingJobs()) {
               <div class="space-y-3">
                 @for (sk of [1, 2, 3]; track sk) {
-                  <div class="h-24 rounded-xl bg-slate-100 animate-pulse"></div>
+                  <div class="p-4 rounded-xl border border-gray-200/80 bg-white animate-pulse space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="h-4 w-40 rounded bg-gray-200"></div>
+                      <div class="h-4 w-14 rounded-full bg-gray-100"></div>
+                    </div>
+                    <div class="h-3 w-48 rounded bg-gray-100"></div>
+                    <div class="h-3.5 w-28 rounded bg-gray-200"></div>
+                  </div>
                 }
               </div>
             } @else {
@@ -101,7 +124,7 @@
                     [ngClass]="selectedJob()?.id === job.id
                       ? 'border-[#274DEA] bg-[#274DEA]/[0.04] ring-2 ring-[#274DEA]/15'
                       : 'border-gray-200/90 bg-white hover:bg-gray-50'"
-                    class="p-4 rounded-xl border cursor-pointer transition space-y-2"
+                    class="animate-card-enter p-4 rounded-xl border cursor-pointer transition space-y-2"
                   >
                     <div class="flex items-start justify-between gap-2">
                       <h3 class="text-[14px] font-bold text-gray-900 leading-snug">
@@ -127,31 +150,19 @@
 
                     <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px]">
                       <span class="text-[#6B7280]">{{ formatRelativeDate(job.createdAt) }}</span>
-                      <div class="flex items-center gap-2">
-                        <button
-                          type="button"
-                          (click)="openEditJobModal(job, $event)"
-                          class="px-2.5 py-1 rounded-lg bg-[#274DEA]/10 text-[#274DEA] hover:bg-[#274DEA] hover:text-white font-bold transition"
-                        >
-                          ✎ Editar
-                        </button>
-                        @if (job.isActive !== false) {
-                          <button
-                            type="button"
-                            (click)="handleCloseJobOffer(job, $event)"
-                            class="px-2.5 py-1 rounded-lg bg-[#EF4444]/10 text-[#EF4444] hover:bg-[#EF4444] hover:text-white font-bold transition"
-                          >
-                            Cerrar
-                          </button>
-                        }
-                      </div>
+                      <app-kebab-menu
+                        [items]="jobKebabItems(job)"
+                        ariaLabel="Opciones de la vacante"
+                        tooltip="Opciones"
+                        (selected)="handleJobKebabAction($event, job)"
+                      />
                     </div>
                   </article>
                 } @empty {
                   <div class="p-8 text-center border border-dashed border-gray-200 rounded-xl">
                     <p class="text-[13px] font-bold text-gray-800">Aún no tienes vacantes creadas</p>
                     <p class="text-[11px] text-[#6B7280] mt-1">
-                      Haz clic en "+ Publicar nueva vacante" para lanzar tu primera convocatoria.
+                      Haz clic en "Publicar nueva vacante" para lanzar tu primera convocatoria.
                     </p>
                   </div>
                 }
@@ -165,7 +176,7 @@
           @if (selectedJob(); as currentJob) {
 
             <!-- Resumen de la Vacante Seleccionada -->
-            <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 space-y-3">
+            <div class="unext-card p-5 space-y-3">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
@@ -184,9 +195,13 @@
                   <button
                     type="button"
                     (click)="openEditJobModal(currentJob)"
-                    class="px-4 py-1.5 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
+                    class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
                   >
-                    ✎ Editar condiciones / salario
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                    </svg>
+                    <span>Editar condiciones / salario</span>
                   </button>
                   @if (currentJob.isActive !== false) {
                     <button
@@ -212,7 +227,7 @@
             <!-- =========================================================== -->
             <!-- SECCIÓN DE POSTULANTES: LISTA COMPACTA VS VISTA DETALLADA   -->
             <!-- =========================================================== -->
-            <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 space-y-4">
+            <div class="unext-card p-5 space-y-4">
 
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
                 <div>
@@ -232,9 +247,12 @@
                   <button
                     type="button"
                     (click)="closeExpandedCandidate()"
-                    class="px-3.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold flex items-center gap-1.5 transition"
+                    class="px-3.5 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold inline-flex items-center gap-1.5 transition"
                   >
-                    <span>← Volver al listado ({{ filteredApplicants().length }})</span>
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                    <span>Volver al listado ({{ filteredApplicants().length }})</span>
                   </button>
                 }
               </div>
@@ -320,19 +338,33 @@
                     <button
                       type="button"
                       (click)="clearApplicantFilters()"
-                      class="py-1.5 px-2.5 rounded-lg border border-gray-300 text-gray-600 text-xs hover:bg-gray-100"
-                      title="Limpiar filtros"
+                      class="group relative py-1.5 px-2.5 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition"
+                      aria-label="Limpiar filtros"
                     >
-                      ✕
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 bottom-full mb-1 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+                        Limpiar filtros
+                      </span>
                     </button>
                   </div>
                 </div>
 
-                <!-- LISTADO COMPACTO DE SOLICITUDES (AVATAR 44x44 FIJO, NOMBRE, HEADLINE, MATCH IA Y ESTADO) -->
+                <!-- LISTADO COMPACTO DE SOLICITUDES -->
                 @if (isLoadingApplicants()) {
                   <div class="space-y-2.5">
                     @for (s of [1, 2, 3]; track s) {
-                      <div class="h-18 rounded-xl bg-slate-100 animate-pulse"></div>
+                      <div class="p-3.5 rounded-xl border border-gray-200/80 bg-white animate-pulse flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3.5 flex-1">
+                          <div class="w-11 h-11 rounded-full bg-gray-200 shrink-0"></div>
+                          <div class="space-y-2 flex-1 max-w-sm">
+                            <div class="h-3.5 w-36 rounded bg-gray-200"></div>
+                            <div class="h-3 w-52 rounded bg-gray-100"></div>
+                          </div>
+                        </div>
+                        <div class="h-6 w-20 rounded-full bg-gray-100 shrink-0"></div>
+                      </div>
                     }
                   </div>
                 } @else {
@@ -342,19 +374,12 @@
                         (click)="expandCandidate(cand)"
                         class="p-3.5 sm:px-4 bg-white hover:bg-[#274DEA]/[0.03] transition cursor-pointer flex items-center justify-between gap-3 group"
                       >
-                        <!-- Izquierda: Avatar 44x44 estricto + Nombre + Headline -->
                         <div class="flex items-center gap-3.5 min-w-0 flex-1">
-                          <div class="w-11 h-11 min-w-[44px] max-w-[44px] min-h-[44px] max-h-[44px] rounded-full bg-[#274DEA]/15 text-[#274DEA] font-bold text-xs flex items-center justify-center overflow-hidden border border-[#274DEA]/25 shrink-0">
-                            @if (cand.avatarUrl) {
-                              <img
-                                [src]="cand.avatarUrl"
-                                [alt]="cand.firstName"
-                                class="w-11 h-11 object-cover block"
-                              />
-                            } @else {
-                              <span>{{ cand.firstName.charAt(0) }}{{ cand.lastName.charAt(0) }}</span>
-                            }
-                          </div>
+                          <app-user-avatar
+                            [src]="cand.avatarUrl"
+                            [name]="cand.firstName + ' ' + cand.lastName"
+                            size="md"
+                          />
 
                           <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
@@ -363,10 +388,13 @@
                               </p>
                               @if (cand.isInstitutionVerified) {
                                 <span
-                                  class="px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] text-[10px] font-bold border border-[#059669]/30 shrink-0"
+                                  class="badge-verified shrink-0"
                                   title="Estudiante / Egresado Verificado por su Institución"
                                 >
-                                  ✓ Universitario Verificado
+                                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M5 13l4 4L19 7" />
+                                  </svg>
+                                  <span>Universitario Verificado</span>
                                 </span>
                               }
                             </div>
@@ -379,8 +407,11 @@
                         <!-- Derecha: Match IA + Estado + Flecha de expandir -->
                         <div class="flex items-center gap-2.5 shrink-0">
                           @if (cand.compatibilityPercent != null) {
-                            <span class="px-2.5 py-1 rounded-full bg-[#C3A7FF]/30 text-[#2E1065] text-[11px] font-extrabold">
-                              ⚡ {{ cand.compatibilityPercent }}% Match IA
+                            <span class="badge-ai">
+                              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+                              </svg>
+                              <span>{{ cand.compatibilityPercent }}% Match IA</span>
                             </span>
                           }
 
@@ -396,8 +427,11 @@
                             {{ statusText(cand.status) }}
                           </span>
 
-                          <span class="text-gray-400 group-hover:text-[#274DEA] text-xs font-bold pl-1">
-                            Ver detalle →
+                          <span class="inline-flex items-center gap-1 text-gray-400 group-hover:text-[#274DEA] text-xs font-bold pl-1">
+                            <span>Ver detalle</span>
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M5 12h14M13 5l7 7-7 7" />
+                            </svg>
                           </span>
                         </div>
                       </div>
@@ -421,19 +455,15 @@
               @if (expandedCandidate(); as cand) {
                 <article class="rounded-2xl border border-[#274DEA]/30 bg-white p-5 space-y-5 shadow-xs animate-fade-in">
                   
-                  <!-- 1. Cabecera del Postulante Expandido (Avatar 64x64 fijo, Nombre, Headline, Match IA y Estado) -->
+                  <!-- 1. Cabecera del Postulante Expandido -->
                   <div class="flex flex-wrap items-start justify-between gap-4 border-b border-gray-100 pb-4">
                     <div class="flex items-start gap-4 min-w-0 flex-1">
-                      <div class="w-16 h-16 min-w-[64px] max-w-[64px] min-h-[64px] max-h-[64px] rounded-full bg-[#274DEA]/15 text-[#274DEA] font-extrabold text-lg flex items-center justify-center overflow-hidden border-2 border-[#059669] shrink-0 shadow-xs">
-                        @if (cand.avatarUrl || expandedPostulantDetail()?.avatarUrl) {
-                          <img
-                            [src]="cand.avatarUrl || expandedPostulantDetail()?.avatarUrl"
-                            [alt]="cand.firstName"
-                            class="w-16 h-16 object-cover block"
-                          />
-                        } @else {
-                          <span>{{ cand.firstName.charAt(0) }}{{ cand.lastName.charAt(0) }}</span>
-                        }
+                      <div class="rounded-full ring-2 ring-[#059669] shrink-0">
+                        <app-user-avatar
+                          [src]="cand.avatarUrl || expandedPostulantDetail()?.avatarUrl"
+                          [name]="cand.firstName + ' ' + cand.lastName"
+                          size="lg"
+                        />
                       </div>
 
                       <div class="min-w-0 flex-1">
@@ -442,8 +472,11 @@
                             {{ cand.firstName }} {{ cand.lastName }}
                           </h4>
                           @if (cand.isInstitutionVerified || expandedPostulantDetail()?.isInstitutionVerified) {
-                            <span class="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] text-[11px] font-bold border border-[#059669]/30">
-                              ✓ Perfil Universitario Verificado
+                            <span class="badge-verified">
+                              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M5 13l4 4L19 7" />
+                              </svg>
+                              <span>Perfil Universitario Verificado</span>
                             </span>
                           }
                         </div>
@@ -461,8 +494,11 @@
                     <div class="flex flex-col items-end gap-2 shrink-0">
                       <div class="flex items-center gap-2">
                         @if (cand.compatibilityPercent != null) {
-                          <span class="px-3 py-1 rounded-full bg-[#C3A7FF]/35 text-[#2E1065] text-xs font-extrabold">
-                            ⚡ {{ cand.compatibilityPercent }}% Match IA
+                          <span class="badge-ai text-xs px-3 py-1">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            <span>{{ cand.compatibilityPercent }}% Match IA</span>
                           </span>
                         }
                         <span
@@ -481,9 +517,12 @@
                       <button
                         type="button"
                         (click)="closeExpandedCandidate()"
-                        class="text-xs font-semibold text-gray-500 hover:text-[#EF4444]"
+                        class="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-[#EF4444] transition"
                       >
-                        ✕ Cerrar vista detallada
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        <span>Cerrar vista detallada</span>
                       </button>
                     </div>
                   </div>
@@ -552,10 +591,15 @@
                       </h5>
                     </div>
 
-                    <!-- Principales Aptitudes (Destacadas ★) -->
+                    <!-- Principales Aptitudes (Destacadas) -->
                     @if (expandedCandidateTopSkills().length > 0) {
                       <div class="p-3 rounded-xl bg-[#FEF3C7]/40 border border-[#F59E0B]/30 flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-bold text-[#B45309]">★ Aptitudes principales:</span>
+                        <span class="badge-important inline-flex items-center gap-1">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                          </svg>
+                          <span>Aptitudes principales</span>
+                        </span>
                         @for (topSk of expandedCandidateTopSkills(); track topSk.id) {
                           <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#F59E0B]/40 text-gray-900 text-xs font-bold shadow-2xs">
                             {{ topSk.name }} ({{ topSk.masteryLevel }})
@@ -564,7 +608,7 @@
                       </div>
                     }
 
-                    <!-- Todas las habilidades (Mostrando sello e institución si está validada académicamente) -->
+                    <!-- Todas las habilidades -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       @for (sk of expandedCandidateAllSkills(); track sk.id) {
                         <div
@@ -580,7 +624,11 @@
                                 {{ sk.masteryLevel }}
                               </span>
                               @if (sk.isTopSkill) {
-                                <span class="text-[#F59E0B] text-xs" title="Habilidad Destacada">★</span>
+                                <span class="text-[#F59E0B] inline-flex" title="Habilidad Destacada" aria-label="Habilidad destacada">
+                                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                  </svg>
+                                </span>
                               }
                             </div>
 
@@ -594,7 +642,9 @@
                                       class="w-4 h-4 object-cover block"
                                     />
                                   } @else {
-                                    <span class="text-[8px] font-extrabold text-[#059669]">✓</span>
+                                    <svg class="w-2.5 h-2.5 text-[#059669]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                      <path d="M5 13l4 4L19 7" />
+                                    </svg>
                                   }
                                 </div>
                                 <span class="text-[10px] font-bold text-[#059669] truncate">
@@ -612,7 +662,6 @@
                   <!-- SECCIÓN DE CONVENIO DE PRÁCTICAS (SOLO VACANTES TRAINEE) -->
                   <!-- ===================================================== -->
                   @if (agreementForExpandedCandidate(); as ag) {
-                    <!-- Si ya existe un convenio para esta postulación, mostramos su estado en vivo -->
                     <div
                       [ngClass]="{
                         'bg-[#ECFDF5] border-[#059669]/40': ag.status === 'APPROVED',
@@ -622,8 +671,13 @@
                       class="p-4 rounded-2xl border space-y-2"
                     >
                       <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                          <span class="text-base">📜</span>
+                        <div class="flex items-center gap-2.5">
+                          <span class="w-8 h-8 rounded-lg bg-white/80 text-[#059669] flex items-center justify-center shrink-0 border border-[#059669]/20">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                              <path d="M14 2v6h6M16 13H8M16 17H8" />
+                            </svg>
+                          </span>
                           <div>
                             <h5 class="text-xs font-extrabold text-gray-900">{{ ag.title }}</h5>
                             <p class="text-[11px] text-gray-600">
@@ -647,9 +701,12 @@
                           <button
                             type="button"
                             (click)="downloadAgreementDocument(ag)"
-                            class="px-3 py-1 rounded-lg bg-white border border-gray-300 text-gray-800 hover:bg-gray-50 text-xs font-bold"
+                            class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white border border-gray-300 text-gray-800 hover:bg-gray-50 text-xs font-bold transition"
                           >
-                            ⬇ Documento
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                            </svg>
+                            <span>Documento</span>
                           </button>
                         </div>
                       </div>
@@ -661,11 +718,14 @@
                       }
                     </div>
                   } @else if (canCreateAgreementForExpanded()) {
-                    <!-- Si aún no tiene convenio y la vacante es TRAINEE con alumno verificado -->
                     <div class="p-4 rounded-2xl bg-[#ECFDF5]/60 border border-[#059669]/30 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p class="text-xs font-extrabold text-[#059669]">
-                          📜 Candidato elegible para Convenio de Prácticas Preprofesionales
+                        <p class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#059669]">
+                          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <path d="M14 2v6h6M16 13H8M16 17H8" />
+                          </svg>
+                          <span>Candidato elegible para Convenio de Prácticas Preprofesionales</span>
                         </p>
                         <p class="text-[11px] text-gray-700 mt-0.5">
                           Esta vacante es de nivel Practicante (TRAINEE) y el alumno está acreditado oficialmente por su universidad.
@@ -675,7 +735,7 @@
                       <button
                         type="button"
                         (click)="openAgreementModal(cand)"
-                        class="px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition shrink-0"
+                        class="btn-institutional text-xs py-2 px-4 shrink-0"
                       >
                         + Emitir Convenio de Prácticas
                       </button>
@@ -687,7 +747,6 @@
                   <!-- ============================ -->
                   <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-gray-200/90 space-y-3.5">
                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
-                      <!-- Etapa 1 -->
                       <div
                         [ngClass]="cand.status === 'RECEIVED'
                           ? 'border-[#274DEA] bg-[#274DEA]/10 text-[#274DEA] font-bold ring-1 ring-[#274DEA]/30'
@@ -697,7 +756,6 @@
                         <span>1. Revisión de Perfil y CV</span>
                       </div>
 
-                      <!-- Etapa 2 -->
                       <div
                         [ngClass]="cand.status === 'UNDER_REVIEW'
                           ? 'border-[#274DEA] bg-[#274DEA]/10 text-[#274DEA] font-bold ring-1 ring-[#274DEA]/30'
@@ -707,7 +765,6 @@
                         <span>2. Charla por Mensajería</span>
                       </div>
 
-                      <!-- Etapa 3 -->
                       <div
                         [ngClass]="isInterviewCompleted(cand.id) || cand.status === 'ACCEPTED'
                           ? 'border-[#059669] bg-[#ECFDF5] text-[#059669] font-bold'
@@ -717,7 +774,6 @@
                         <span>3. Entrevista Presencial</span>
                       </div>
 
-                      <!-- Etapa 4 -->
                       <div
                         [ngClass]="cand.status === 'ACCEPTED'
                           ? 'border-[#059669] bg-[#059669] text-white font-bold'
@@ -731,21 +787,28 @@
                     <!-- Barra de Botones de Acción del Proceso -->
                     <div class="pt-3 border-t border-gray-200/80 flex flex-wrap items-center justify-between gap-2.5">
                       
-                      <!-- Izquierda: Ver Perfil Público, CV y Abrir Charla en Mensajería -->
                       <div class="flex items-center gap-2 flex-wrap">
                         <a
                           [routerLink]="['/profile/view/postulant', cand.postulantProfileId]"
-                          class="px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-xs font-bold transition"
+                          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-xs font-bold transition"
                         >
-                          👤 Ver perfil completo
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                          </svg>
+                          <span>Ver perfil completo</span>
                         </a>
 
                         <button
                           type="button"
                           (click)="downloadCandidateCv(cand)"
-                          class="px-3.5 py-2 rounded-xl border border-[#274DEA]/40 bg-white hover:bg-[#274DEA]/5 text-[#274DEA] text-xs font-bold transition"
+                          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#274DEA]/40 bg-white hover:bg-[#274DEA]/5 text-[#274DEA] text-xs font-bold transition"
                         >
-                          📄 {{ hasCandidateCv(cand) ? 'Ver / Descargar CV' : 'Sin CV adjunto' }}
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" />
+                          </svg>
+                          <span>{{ hasCandidateCv(cand) ? 'Ver / Descargar CV' : 'Sin CV adjunto' }}</span>
                         </button>
 
                         @if (cand.status === 'UNDER_REVIEW' || cand.status === 'ACCEPTED') {
@@ -753,9 +816,12 @@
                             type="button"
                             [disabled]="isOpeningChat()"
                             (click)="openChatWithCandidate(cand)"
-                            class="px-4 py-2 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold shadow-2xs transition"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold shadow-2xs transition"
                           >
-                            💬 {{ isOpeningChat() ? 'Conectando...' : 'Abrir charla por Mensajería' }}
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                            </svg>
+                            <span>{{ isOpeningChat() ? 'Conectando...' : 'Abrir charla por Mensajería' }}</span>
                           </button>
                         }
                       </div>
@@ -766,16 +832,22 @@
                           <button
                             type="button"
                             (click)="changeCandidateStatus(cand, 'REJECTED')"
-                            class="px-3.5 py-2 rounded-xl border border-[#EF4444]/40 bg-white text-[#EF4444] hover:bg-[#EF4444]/10 text-xs font-bold transition"
+                            class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#EF4444]/40 bg-white text-[#EF4444] hover:bg-[#EF4444]/10 text-xs font-bold transition"
                           >
-                            ✕ Descartar
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            <span>Descartar</span>
                           </button>
                           <button
                             type="button"
                             (click)="changeCandidateStatus(cand, 'UNDER_REVIEW')"
-                            class="px-4 py-2 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold shadow-xs transition"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold shadow-xs transition"
                           >
-                            Pasar a Evaluación y Habilitar Chat →
+                            <span>Pasar a Evaluación y Habilitar Chat</span>
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M5 12h14M13 5l7 7-7 7" />
+                            </svg>
                           </button>
                         }
 
@@ -787,36 +859,53 @@
                               (change)="toggleInterviewStep(cand.id)"
                               class="rounded text-[#059669]"
                             />
-                            <span>📅 Entrevista presencial realizada</span>
+                            <svg class="w-3.5 h-3.5 text-[#274DEA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                              <path d="M16 2v4M8 2v4M3 10h18" />
+                            </svg>
+                            <span>Entrevista presencial realizada</span>
                           </label>
 
                           <button
                             type="button"
                             (click)="changeCandidateStatus(cand, 'REJECTED')"
-                            class="px-3.5 py-2 rounded-xl border border-[#EF4444]/40 bg-white text-[#EF4444] hover:bg-[#EF4444]/10 text-xs font-bold transition"
+                            class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[#EF4444]/40 bg-white text-[#EF4444] hover:bg-[#EF4444]/10 text-xs font-bold transition"
                           >
-                            ✕ Descartar
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            <span>Descartar</span>
                           </button>
 
                           <button
                             type="button"
                             (click)="changeCandidateStatus(cand, 'ACCEPTED')"
-                            class="px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition"
+                            class="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-xs transition"
                           >
-                            ✓ Aprobar y Contratar
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Aprobar y Contratar</span>
                           </button>
                         }
 
                         @if (cand.status === 'ACCEPTED') {
-                          <span class="px-3.5 py-2 rounded-xl bg-[#ECFDF5] text-[#059669] text-xs font-extrabold">
-                            🎉 Candidato Contratado
+                          <span class="badge-verified text-xs px-3.5 py-2">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>Candidato Contratado</span>
                           </span>
                           @if (currentJob.experienceLevel === 'TRAINEE' && (cand.isInstitutionVerified || expandedPostulantDetail()?.isInstitutionVerified)) {
                             <button
                               type="button" *ngIf="!agreementForExpandedCandidate()"
-                              (click)="openAgreementModal(cand)" class="px-4 py-2 rounded-xl bg-[#059669] text-white text-xs font-bold hover:bg-[#047857]"
+                              (click)="openAgreementModal(cand)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] text-white text-xs font-bold hover:bg-[#047857] transition"
                             >
-                              📜 Generar Convenio de Prácticas
+                              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                <path d="M14 2v6h6M16 13H8M16 17H8" />
+                              </svg>
+                              <span>Generar Convenio de Prácticas</span>
                             </button>
                           }
                         }
@@ -825,9 +914,13 @@
                           <button
                             type="button"
                             (click)="changeCandidateStatus(cand, 'UNDER_REVIEW')"
-                            class="px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 text-xs font-bold transition"
                           >
-                            ↺ Reevaluar candidato
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                              <path d="M21 3v6h-6" />
+                            </svg>
+                            <span>Reevaluar candidato</span>
                           </button>
                         }
                       </div>
@@ -841,7 +934,7 @@
             </div>
 
           } @else {
-            <div class="bg-white rounded-2xl border border-gray-200 p-12 text-center">
+            <div class="unext-card p-12 text-center">
               <p class="text-[15px] font-bold text-gray-900">Selecciona o publica una vacante</p>
               <p class="text-[13px] text-[#6B7280] mt-1">
                 Elige una convocatoria de la columna izquierda para administrar sus postulantes o publica una nueva oferta.
@@ -860,7 +953,7 @@
       <section class="space-y-4">
         <form
           (ngSubmit)="loadMarketJobs()"
-          class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          class="unext-card p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
         >
           <div class="md:col-span-5">
             <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Puesto o palabra clave</label>
@@ -906,8 +999,18 @@
             <button type="submit" class="flex-1 py-2 px-4 rounded-xl bg-[#274DEA] text-white text-xs font-bold hover:bg-[#1E3BB8]">
               Buscar
             </button>
-            <button type="button" (click)="resetMarketFilters()" class="py-2 px-3 rounded-xl border border-gray-300 text-gray-600 text-xs">
-              ✕
+            <button
+              type="button"
+              (click)="resetMarketFilters()"
+              class="group relative py-2 px-3 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-100 transition"
+              aria-label="Limpiar filtros"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 bottom-full mb-1 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+                Limpiar filtros
+              </span>
             </button>
           </div>
         </form>
@@ -920,7 +1023,7 @@
                 [ngClass]="selectedMarketJob()?.id === offer.id
                   ? 'border-[#274DEA] bg-[#274DEA]/[0.04]'
                   : 'border-gray-200 bg-white hover:bg-gray-50'"
-                class="p-4 rounded-2xl border cursor-pointer transition space-y-1.5"
+                class="animate-card-enter p-4 rounded-2xl border cursor-pointer transition space-y-1.5"
               >
                 <div class="flex items-start justify-between gap-2">
                   <h3 class="text-[14px] font-bold text-gray-900">{{ offer.title }}</h3>
@@ -937,7 +1040,7 @@
                 </p>
               </article>
             } @empty {
-              <div class="bg-white rounded-2xl border border-gray-200 p-8 text-center">
+              <div class="unext-card p-8 text-center">
                 <p class="text-xs text-[#6B7280]">No se encontraron vacantes activas con esos filtros.</p>
               </div>
             }
@@ -945,7 +1048,7 @@
 
           <div class="lg:col-span-7">
             @if (selectedMarketJob(); as detail) {
-              <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-5">
+              <div class="unext-card p-6 space-y-5">
                 <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
                   <div>
                     <span class="text-xs font-bold text-[#274DEA] uppercase">{{ detail.companyName }}</span>
@@ -955,8 +1058,12 @@
                     </p>
                   </div>
 
-                  <span class="px-3.5 py-1.5 rounded-full bg-slate-100 border border-gray-300 text-gray-700 text-xs font-bold">
-                    👁 Vista de referencia corporativa (Solo lectura)
+                  <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 border border-gray-300 text-gray-700 text-xs font-bold">
+                    <svg class="w-3.5 h-3.5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    <span>Vista de referencia corporativa (Solo lectura)</span>
                   </span>
                 </div>
 
@@ -997,8 +1104,8 @@
 
 <!-- MODAL UNIFICADO PARA CREAR Y EDITAR VACANTE -->
 @if (isJobModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-fade-in">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-modal-panel">
       <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <div>
           <h2 class="text-[19px] font-bold text-gray-900">
@@ -1010,7 +1117,16 @@
               : 'El algoritmo de Matching IA notificará automáticamente a los postulantes con ≥80% de compatibilidad.' }}
           </p>
         </div>
-        <button type="button" (click)="isJobModalOpen.set(false)" class="p-2 rounded-full text-gray-500 hover:bg-gray-100">✕</button>
+        <button
+          type="button"
+          (click)="isJobModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <form (ngSubmit)="saveJobOffer()" class="p-6 max-h-[78vh] overflow-y-auto space-y-4">
@@ -1197,7 +1313,16 @@
             @for (sk of jobForm.requiredSkills; track sk) {
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#274DEA] text-white text-xs font-bold">
                 <span>{{ sk }}</span>
-                <button type="button" (click)="removeRequiredSkill(sk)" class="hover:text-red-200">✕</button>
+                <button
+                  type="button"
+                  (click)="removeRequiredSkill(sk)"
+                  class="hover:text-red-200 transition"
+                  [attr.aria-label]="'Quitar habilidad ' + sk"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </span>
             }
           </div>
@@ -1252,7 +1377,7 @@
     <!-- PESTAÑA 3: HISTORIAL DE CONVENIOS EMITIDOS A UNIVERSIDADES          -->
     <!-- =================================================================== -->
     @if (activeTab() === 'AGREEMENTS') {
-      <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-4">
+      <section class="unext-card p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
           <div>
             <h2 class="text-[18px] font-bold text-gray-900">
@@ -1265,15 +1390,18 @@
           <button
             type="button"
             (click)="switchToTab('MY_JOBS')"
-            class="px-4 py-1.5 rounded-full bg-[#274DEA]/10 text-[#274DEA] text-xs font-bold hover:bg-[#274DEA] hover:text-white transition"
+            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#274DEA]/10 text-[#274DEA] text-xs font-bold hover:bg-[#274DEA] hover:text-white transition"
           >
-            ← Ir a Mis Vacantes para emitir un nuevo convenio
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            <span>Ir a Mis Vacantes para emitir un nuevo convenio</span>
           </button>
         </div>
 
         <div class="space-y-3">
           @for (ag of myAgreements(); track ag.id) {
-            <article class="p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <article class="animate-card-enter p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-bold text-gray-900">{{ ag.title }}</span>
@@ -1305,9 +1433,12 @@
                 <button
                   type="button"
                   (click)="downloadAgreementDocument(ag)"
-                  class="px-4 py-2 rounded-xl border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
                 >
-                  ⬇ Descargar documento
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                  </svg>
+                  <span>Descargar documento</span>
                 </button>
               </div>
             </article>
@@ -1327,11 +1458,16 @@
 <!-- MODAL PARA GENERAR CONVENIO DE PRÁCTICAS (DENTRO DE MIS VACANTES)         -->
 <!-- ========================================================================= -->
 @if (isAgreementModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-fade-in">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-modal-panel">
       <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-[#ECFDF5]/60">
-        <div class="flex items-center gap-2.5">
-          <span class="text-xl">📜</span>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-white border border-[#059669]/25 text-[#059669] flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6M16 13H8M16 17H8" />
+            </svg>
+          </div>
           <div>
             <h2 class="text-[18px] font-bold text-gray-900">
               Generar Convenio de Prácticas Universitarias
@@ -1341,7 +1477,16 @@
             </p>
           </div>
         </div>
-        <button type="button" (click)="isAgreementModalOpen.set(false)" class="p-2 rounded-full text-gray-500 hover:bg-gray-100">✕</button>
+        <button
+          type="button"
+          (click)="isAgreementModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <form (ngSubmit)="submitCreateAgreement()" class="p-6 space-y-4">
@@ -1407,8 +1552,11 @@
           <div class="p-4 rounded-xl border-2 border-dashed border-gray-300 bg-[#F8FAFC] flex items-center justify-between gap-3">
             <div class="min-w-0">
               @if (agreementFileName()) {
-                <p class="text-xs font-bold text-[#059669] truncate">
-                  ✓ {{ agreementFileName() }} ({{ agreementFileSize() }})
+                <p class="inline-flex items-center gap-1.5 text-xs font-bold text-[#059669] truncate">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span class="truncate">{{ agreementFileName() }} ({{ agreementFileSize() }})</span>
                 </p>
               } @else {
                 <p class="text-xs font-semibold text-gray-700">
@@ -1452,14 +1600,16 @@
           <button
             type="submit"
             [disabled]="isSavingAgreement()"
-            class="px-5 py-2 rounded-full bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-sm"
+            class="btn-institutional rounded-full text-xs px-5 py-2 inline-flex items-center gap-1.5"
           >
-            {{ isSavingAgreement() ? 'Enviando convenio...' : '📜 Registrar y enviar a la Universidad' }}
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6M16 13H8M16 17H8" />
+            </svg>
+            <span>{{ isSavingAgreement() ? 'Enviando convenio...' : 'Registrar y enviar a la Universidad' }}</span>
           </button>
         </div>
       </form>
     </div>
   </div>
 }
-
-<app-toast [toast]="toast()" (dismiss)="toast.set(null)" />
