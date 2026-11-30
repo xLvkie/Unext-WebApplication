@@ -1,13 +1,13 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
+import { Breadcrumbs, BreadcrumbItem } from '../../shared/components/breadcrumbs/breadcrumbs';
 import { NotificationService } from '../../core/services/notification.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService, ToastType } from '../../core/services/toast.service';
 import { NotificationCategory, NotificationItem } from '../../core/models/notification.model';
 import { readApiError } from '../../core/utils/api-error';
-import { toDate } from '../../core/utils/format';
+import { formatRelativeTime as formatRelativeTimeUtil } from '../../core/utils/format';
 
 export interface QuickLinkItem {
   label: string;
@@ -18,17 +18,22 @@ export interface QuickLinkItem {
 @Component({
   selector: 'app-notifications',
   standalone: true,
-  imports: [CommonModule, RouterLink, Navbar, Toast],
+  imports: [CommonModule, RouterLink, Breadcrumbs],
   templateUrl: './notifications.html'
 })
 export class Notifications implements OnInit {
   readonly notificationService = inject(NotificationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toastService = inject(ToastService);
+
+  readonly breadcrumbs: BreadcrumbItem[] = [
+    { label: 'Inicio', route: '/feed' },
+    { label: 'Notificaciones' }
+  ];
 
   isLoading = signal(true);
   selectedCategory = signal<NotificationCategory>('ALL');
-  toast = signal<ToastData | null>(null);
 
   currentRole = computed(() => this.authService.getStoredRole() || 'POSTULANT');
 
@@ -257,20 +262,10 @@ export class Notifications implements OnInit {
   }
 
   formatRelativeTime(value: unknown): string {
-    const date = toDate(value);
-    if (!date) return 'Reciente';
-    const diffMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
-    if (diffMinutes < 1) return 'Hace un momento';
-    if (diffMinutes < 60) return `Hace ${diffMinutes} min`;
-    const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours < 24) return `Hace ${diffHours} h`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 30) return `Hace ${diffDays} d`;
-    return date.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+    return formatRelativeTimeUtil(value);
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => this.toast.set(null), 3500);
+    this.toastService.show(message, type);
   }
 }

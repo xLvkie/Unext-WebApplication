@@ -1,12 +1,8 @@
-import { Component, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { ToastService, ToastType, ToastData, ToastItem } from '../../../core/services/toast.service';
 
-export type ToastType = 'success' | 'info' | 'warning' | 'error';
-
-export interface ToastData {
-  message: string;
-  type: ToastType;
-}
+export type { ToastType, ToastData, ToastItem };
 
 @Component({
   selector: 'app-toast',
@@ -15,6 +11,9 @@ export interface ToastData {
   templateUrl: './toast.html'
 })
 export class Toast {
-  toast = input<ToastData | null>(null);
-  dismiss = output<void>();
+  readonly toastService = inject(ToastService);
+
+  dismissToast(id: string): void {
+    this.toastService.dismiss(id);
+  }
 }

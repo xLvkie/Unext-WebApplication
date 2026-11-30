@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
 import { AlertModal } from '../../shared/components/alert-modal/alert-modal';
+import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../core/services/toast.service';
 import {
   ConnectionService,
   NetworkOverview,
@@ -14,6 +15,8 @@ import { FeedService } from '../../core/services/feed.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FeedPostResponse } from '../../core/models/feed.model';
 import { readApiError } from '../../core/utils/api-error';
+import { initials } from '../../core/utils/format';
+import { roleLabel } from '../../core/utils/labels';
 
 export type ManagementTab = 'RECEIVED' | 'SENT' | 'CONNECTIONS' | 'FOLLOWING' | 'GROUPS';
 export type SegmentFilter = 'ALL' | 'POSTULANT' | 'RECRUITER' | 'INSTITUTION';
@@ -21,14 +24,16 @@ export type SegmentFilter = 'ALL' | 'POSTULANT' | 'RECRUITER' | 'INSTITUTION';
 @Component({
   selector: 'app-network',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast, AlertModal],
+  imports: [CommonModule, FormsModule, RouterLink, AlertModal, UserAvatar],
   templateUrl: './network.html'
 })
 export class Network implements OnInit {
   private connectionService = inject(ConnectionService);
   private feedService = inject(FeedService);
   private authService = inject(AuthService);
+  private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
   readonly router = inject(Router);
 
   currentRole = computed(() => this.authService.getStoredRole() || 'POSTULANT');
@@ -69,7 +74,6 @@ export class Network implements OnInit {
   // Modal de restricción de conexión (ej. Postulante -> Empresa sin haber postulado)
   isRestrictionModalOpen = signal(false);
   restrictionMessage = signal('');
-  toast = signal<ToastData | null>(null);
 
   // Lista activa dentro de la Card 1 según la pestaña seleccionada
   activeManagementList = computed<NetworkPersonCard[]>(() => {
@@ -157,11 +161,8 @@ export class Network implements OnInit {
       return;
     }
 
-    this.route.queryParamMap.subscribe((params) => {
-      const search = params.get('search');
-      if (search) {
-        this.searchQuery.set(search);
-      }
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.searchQuery.set(params.get('search') ?? '');
     });
 
     this.loadNetworkData();
@@ -292,28 +293,53 @@ export class Network implements OnInit {
   }
 
   openPublicProfile(person: NetworkPersonCard): void {
-    this.router.navigate(['/profile/view', person.role.toLowerCase(), person.profileId]);
+    const myUserId = this.authService.session()?.userId;
+    if (person.userId && person.userId === myUserId) {
+      this.router.navigate(['/profile/me']);
+      return;
+    }
+
+    const roleSlug = (person.role || 'POSTULANT').toLowerCase();
+    const targetId = person.profileId || person.userId;
+    this.router.navigate(['/profile/view', roleSlug, targetId]);
+  }
+
+  openPostAuthorProfile(post: FeedPostResponse): void {
+    const myUserId = this.authService.session()?.userId;
+    if (post.authorUserId && post.authorUserId === myUserId) {
+      this.router.navigate(['/profile/me']);
+      return;
+    }
+
+    const roleSlug = (post.authorRole || 'POSTULANT').toLowerCase();
+    const targetId = post.authorProfileId || post.authorUserId;
+    this.router.navigate(['/profile/view', roleSlug, targetId]);
+  }
+
+  confirmRestrictionAction(): void {
+    this.isRestrictionModalOpen.set(false);
+    const role = this.currentRole();
+    if (role === 'RECRUITER') {
+      this.router.navigate(['/recruiter/jobs']);
+    } else if (role === 'INSTITUTION') {
+      this.router.navigate(['/institution/services']);
+    } else {
+      this.router.navigate(['/jobs']);
+    }
   }
 
   initialsFor(name: string): string {
-    return (
-      name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w.charAt(0).toUpperCase())
-        .join('') || 'U'
-    );
+    return initials(name, 'U');
   }
 
   roleBadgeLabel(role: string): string {
-    if (role === 'RECRUITER') return 'Empresa';
-    if (role === 'INSTITUTION') return 'Institución';
+    if (role === 'RECRUITER' || role === 'INSTITUTION' || role === 'POSTULANT') {
+      return roleLabel(role);
+    }
     return 'Postulante';
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => this.toast.set(null), 4000);
+    this.toastService.show(message, type);
   }
 }

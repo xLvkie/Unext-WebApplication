@@ -13,9 +13,12 @@
       <button
         type="button"
         (click)="validateSkillClick.emit(undefined)"
-        class="px-3.5 py-1.5 rounded-full bg-[#059669]/10 text-[#059669] hover:bg-[#059669]/20 text-xs font-bold transition"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#059669]/10 text-[#059669] hover:bg-[#059669]/20 text-xs font-bold transition"
       >
-        ✓ Validar habilidad con institución
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+        <span>Validar habilidad con institución</span>
       </button>
       <button
         type="button"
@@ -64,8 +67,11 @@
                 </div>
               } @else if (getValidationForSkill(skill); as pendingVal) {
                 <div class="mt-2 flex items-center gap-2 flex-wrap">
-                  <span class="text-[11px] font-semibold text-[#B45309] bg-[#FEF3C7] px-2 py-0.5 rounded-md">
-                    ⏳ En revisión por {{ pendingVal.institutionName }}
+                  <span class="badge-important">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>En revisión por {{ pendingVal.institutionName }}</span>
                   </span>
                 </div>
               } @else {
@@ -74,32 +80,49 @@
                   (click)="validateSkillClick.emit(skill)"
                   class="mt-1.5 text-[11px] font-semibold text-[#274DEA] hover:underline flex items-center gap-1"
                 >
-                  <span>Solicitar validación institucional →</span>
+                  <span>Solicitar validación institucional</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                  </svg>
                 </button>
               }
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                (click)="toggleTopSkillClick.emit(skill)"
-                [ngClass]="skill.isTopSkill
-                  ? 'text-[#F59E0B] bg-[#FEF3C7]'
-                  : 'text-gray-400 hover:text-[#F59E0B] hover:bg-gray-100'"
-                class="p-1.5 rounded-lg text-xs font-bold transition"
-                [title]="skill.isTopSkill ? 'Quitar de principales aptitudes' : 'Marcar como aptitud principal (Máx. 3)'"
-              >
-                {{ skill.isTopSkill ? '★' : '☆' }}
-              </button>
+              <div class="relative group">
+                <button
+                  type="button"
+                  (click)="toggleTopSkillClick.emit(skill)"
+                  [ngClass]="skill.isTopSkill
+                    ? 'text-[#F59E0B] bg-[#FEF3C7]'
+                    : 'text-gray-400 hover:text-[#F59E0B] hover:bg-gray-100'"
+                  class="p-1.5 rounded-lg transition"
+                  [attr.aria-label]="skill.isTopSkill ? 'Quitar de principales aptitudes' : 'Marcar como aptitud principal'"
+                >
+                  <svg class="w-4 h-4" [attr.fill]="skill.isTopSkill ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                  </svg>
+                </button>
+                <span role="tooltip" class="pointer-events-none absolute right-0 bottom-full mb-1 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50">
+                  {{ skill.isTopSkill ? 'Quitar aptitud principal' : 'Destacar aptitud (Máx. 3)' }}
+                </span>
+              </div>
 
-              <button
-                type="button"
-                (click)="deleteSkillClick.emit(skill.id)"
-                class="text-gray-400 hover:text-[#EF4444] p-1"
-                title="Eliminar habilidad"
-              >
-                ×
-              </button>
+              <div class="relative group">
+                <button
+                  type="button"
+                  (click)="deleteSkillClick.emit(skill.id)"
+                  class="text-gray-400 hover:text-[#EF4444] p-1.5 rounded-lg hover:bg-[#FEE2E2]/50 transition"
+                  aria-label="Eliminar habilidad"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+                <span role="tooltip" class="pointer-events-none absolute right-0 bottom-full mb-1 px-2 py-0.5 rounded bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-50">
+                  Eliminar habilidad
+                </span>
+              </div>
             </div>
           </div>
         </div>

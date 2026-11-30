@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, defer, finalize, forkJoin, map, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Contact } from '../models/chat.model';
 
@@ -27,18 +27,25 @@ export class DirectoryService {
   readonly contacts = signal<Contact[]>([]);
   readonly names = signal<Record<string, string>>({});
   readonly avatars = signal<Record<string, string | null>>({});
+  readonly isLoading = signal(false);
+  readonly hasLoaded = signal(false);
 
   load(): Observable<Contact[]> {
-    return forkJoin({
-      postulants: this.http
-        .get<NamedUser[]>(`${environment.apiUrl}/profiles/postulants/directory`)
-        .pipe(catchError(() => of([] as NamedUser[]))),
-      recruiters: this.http
-        .get<NamedUser[]>(`${environment.apiUrl}/profiles/directory`)
-        .pipe(catchError(() => of([] as NamedUser[]))),
-      institutions: this.http
-        .get<NamedUser[]>(`${environment.apiUrl}/profiles/institution/directory`)
-        .pipe(catchError(() => of([] as NamedUser[]))),
+    return defer(() => {
+      if (!this.hasLoaded()) {
+        this.isLoading.set(true);
+      }
+      return forkJoin({
+        postulants: this.http
+          .get<NamedUser[]>(`${environment.apiUrl}/profiles/postulants/directory`)
+          .pipe(catchError(() => of([] as NamedUser[]))),
+        recruiters: this.http
+          .get<NamedUser[]>(`${environment.apiUrl}/profiles/directory`)
+          .pipe(catchError(() => of([] as NamedUser[]))),
+        institutions: this.http
+          .get<NamedUser[]>(`${environment.apiUrl}/profiles/institution/directory`)
+          .pipe(catchError(() => of([] as NamedUser[]))),
+      });
     }).pipe(
       map((data) => {
         const contacts = [
@@ -84,7 +91,11 @@ export class DirectoryService {
         this.avatars.set(avatars);
         return contacts;
       }),
-      catchError(() => of([] as Contact[]))
+      catchError(() => of([] as Contact[])),
+      finalize(() => {
+        this.isLoading.set(false);
+        this.hasLoaded.set(true);
+      })
     );
   }
 

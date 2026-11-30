@@ -37,3 +37,20 @@ export interface FeedPostRequest {
   mediaUrls?: string[];
   isImportant?: boolean;
 }
+
+export interface FeedPostUpdateRequest {
+  content?: string;
+  mediaUrls?: string[];
+  isImportant?: boolean;
+}
+
+export interface FeedPostImportantRequest {
+  isImportant?: boolean;
+}
+
+export function maxImportantPostsForRole(role?: string | null): number {
+  const normalized = (role || '').trim().toUpperCase();
+  if (normalized === 'INSTITUTION') return 6;
+  if (normalized === 'RECRUITER') return 5;
+  return 3;
+}

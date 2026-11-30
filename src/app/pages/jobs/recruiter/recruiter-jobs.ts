@@ -1,13 +1,18 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
+import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
+import { KebabMenu, KebabMenuItem } from '../../../shared/components/kebab-menu/kebab-menu';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { JobService } from '../../../core/services/job.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { ConnectionService } from '../../../core/services/connection.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { AgentService } from '../../../core/services/agent.service';
+import { JobBlueprintSuggestion } from '../../../core/models/agent.model';
 import {
   AgreementCreateRequest,
   AgreementResponse,
@@ -25,8 +30,13 @@ import {
   StudentSkillResponse
 } from '../../../core/models/profile.model';
 import { readApiError } from '../../../core/utils/api-error';
-import { formatMoney, toDate } from '../../../core/utils/format';
+import {
+  formatMoney,
+  formatShortDate,
+  institutionInitials as computeInstitutionInitials
+} from '../../../core/utils/format';
 import { readFileAsDataUrl } from '../../../core/utils/file-media';
+import { isSafeDownloadUrl } from '../../../core/utils/safe-url';
 import {
   applicationLabel,
   experienceLabel,
@@ -38,7 +48,7 @@ export type RecruiterJobsTab = 'MY_JOBS' | 'AGREEMENTS' | 'MARKET_EXPLORER';
 @Component({
   selector: 'app-recruiter-jobs',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast],
+  imports: [CommonModule, FormsModule, RouterLink, Breadcrumbs, KebabMenu, UserAvatar],
   templateUrl: './recruiter-jobs.html'
 })
 export class RecruiterJobs implements OnInit {
@@ -46,10 +56,27 @@ export class RecruiterJobs implements OnInit {
   private profileService = inject(ProfileService);
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
+  private agentService = inject(AgentService);
+  private toastService = inject(ToastService);
   private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
   readonly router = inject(Router);
 
   activeTab = signal<RecruiterJobsTab>('MY_JOBS');
+
+  breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tabLabel =
+      this.activeTab() === 'AGREEMENTS'
+        ? 'Convenios Emitidos'
+        : this.activeTab() === 'MARKET_EXPLORER'
+          ? 'Explorar Mercado'
+          : 'Mis Vacantes';
+    return [
+      { label: 'Inicio', route: '/feed' },
+      { label: 'Reclutamiento' },
+      { label: tabLabel }
+    ];
+  });
 
   isLoadingJobs = signal(true);
   isLoadingApplicants = signal(false);
@@ -108,6 +135,13 @@ export class RecruiterJobs implements OnInit {
   editingJobId = signal<string | null>(null);
   jobFormError = signal<string | null>(null);
 
+  // Asistente IA dentro del Modal de Vacante
+  showAiJobAssistant = signal(false);
+  isDesigningWithAi = signal(false);
+  aiJobError = signal<string | null>(null);
+  aiSalaryHint = signal<string | null>(null);
+  aiJobPrompt = '';
+
   skillInput = '';
   skillSuggestions = signal<string[]>([]);
 
@@ -122,8 +156,6 @@ export class RecruiterJobs implements OnInit {
     minSalary: 1200,
     maxSalary: 2000
   };
-
-  toast = signal<ToastData | null>(null);
 
   activeJobsCount = computed(
     () => this.myJobs().filter((j) => j.isActive !== false).length
@@ -211,7 +243,7 @@ export class RecruiterJobs implements OnInit {
       return;
     }
 
-    this.route.queryParamMap.subscribe((params) => {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const tabParam = params.get('tab');
       const qParam = params.get('q');
       if (tabParam === 'agreements') {
@@ -228,6 +260,14 @@ export class RecruiterJobs implements OnInit {
     this.loadMyJobs();
     this.loadMyAgreements();
     this.loadMarketJobs();
+
+    const pendingBlueprint = this.agentService.consumePendingJobBlueprint();
+    if (pendingBlueprint) {
+      this.activeTab.set('MY_JOBS');
+      this.openCreateJobModal();
+      this.applyJobBlueprintToForm(pendingBlueprint);
+      this.showToast('Propuesta de vacante IA cargada en el formulario.', 'success');
+    }
   }
 
   // =========================================================================
@@ -375,13 +415,15 @@ export class RecruiterJobs implements OnInit {
     }
 
     try {
-      const result = await readFileAsDataUrl(file);
+      const result = await readFileAsDataUrl(file, ['pdf', 'doc', 'docx']);
       this.agreementForm.documentUrl = result.dataUrl;
       this.agreementFileName.set(result.fileName);
       this.agreementFileSize.set(result.fileSizeLabel);
       this.agreementFormError.set(null);
-    } catch {
-      this.agreementFormError.set('No se pudo procesar el archivo seleccionado.');
+    } catch (err) {
+      this.agreementFormError.set(
+        err instanceof Error ? err.message : 'No se pudo procesar el archivo seleccionado.'
+      );
     }
   }
 
@@ -416,7 +458,7 @@ export class RecruiterJobs implements OnInit {
         this.isAgreementModalOpen.set(false);
         this.myAgreements.update((list) => [created, ...list]);
         this.showToast(
-          '📜 ¡Convenio de prácticas registrado y enviado a la universidad del alumno para su firma!',
+          '¡Convenio de prácticas registrado y enviado a la universidad del alumno para su firma!',
           'success'
         );
       },
@@ -431,16 +473,38 @@ export class RecruiterJobs implements OnInit {
 
   downloadAgreementDocument(agreement: AgreementResponse): void {
     if (!agreement.documentUrl) return;
+    if (!isSafeDownloadUrl(agreement.documentUrl)) {
+      this.showToast('El enlace del documento del convenio no es seguro.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = agreement.documentUrl;
+    link.href = agreement.documentUrl.trim();
     link.download = `${agreement.title.replace(/\s+/g, '_')}.pdf`;
     link.click();
   }
 
   agreementStatusBadge(status: AgreementStatus): string {
-    if (status === 'APPROVED') return '✓ Aprobado por Universidad';
-    if (status === 'REJECTED') return '✕ Rechazado por Universidad';
-    return '⏳ Pendiente de firma institucional';
+    if (status === 'APPROVED') return 'Aprobado por Universidad';
+    if (status === 'REJECTED') return 'Rechazado por Universidad';
+    return 'Pendiente de firma institucional';
+  }
+
+  jobKebabItems(job: JobOffer): KebabMenuItem[] {
+    const items: KebabMenuItem[] = [
+      { id: 'edit', label: 'Editar condiciones', icon: 'edit' }
+    ];
+    if (job.isActive !== false) {
+      items.push({ id: 'close', label: 'Cerrar vacante', icon: 'close', variant: 'danger' });
+    }
+    return items;
+  }
+
+  handleJobKebabAction(actionId: string, job: JobOffer): void {
+    if (actionId === 'edit') {
+      this.openEditJobModal(job);
+    } else if (actionId === 'close') {
+      this.handleCloseJobOffer(job);
+    }
   }
 
   // =========================================================================
@@ -449,6 +513,10 @@ export class RecruiterJobs implements OnInit {
   openCreateJobModal(): void {
     this.editingJobId.set(null);
     this.jobFormError.set(null);
+    this.aiJobError.set(null);
+    this.aiSalaryHint.set(null);
+    this.showAiJobAssistant.set(false);
+    this.aiJobPrompt = '';
     this.skillInput = '';
     this.jobForm = {
       title: '',
@@ -468,6 +536,10 @@ export class RecruiterJobs implements OnInit {
     event?.stopPropagation();
     this.editingJobId.set(job.id);
     this.jobFormError.set(null);
+    this.aiJobError.set(null);
+    this.aiSalaryHint.set(null);
+    this.showAiJobAssistant.set(false);
+    this.aiJobPrompt = job.title || '';
     this.skillInput = '';
     this.jobForm = {
       title: job.title || '',
@@ -481,6 +553,71 @@ export class RecruiterJobs implements OnInit {
       maxSalary: job.maxSalary ?? null
     };
     this.isJobModalOpen.set(true);
+  }
+
+  toggleAiJobAssistant(): void {
+    const next = !this.showAiJobAssistant();
+    this.showAiJobAssistant.set(next);
+    this.aiJobError.set(null);
+    if (next && !this.aiJobPrompt.trim() && this.jobForm.title.trim()) {
+      this.aiJobPrompt = this.jobForm.title.trim();
+    }
+  }
+
+  generateJobDraftWithAi(): void {
+    const prompt = (this.aiJobPrompt.trim() || this.jobForm.title.trim()).slice(0, 1000);
+    if (!prompt) {
+      this.aiJobError.set('Escribe una idea breve o el título del puesto para asistirte con IA.');
+      return;
+    }
+
+    this.isDesigningWithAi.set(true);
+    this.aiJobError.set(null);
+
+    this.agentService.designJob(prompt).subscribe({
+      next: (blueprint) => {
+        this.applyJobBlueprintToForm(blueprint);
+        this.isDesigningWithAi.set(false);
+        this.showAiJobAssistant.set(false);
+        this.showToast('Formulario autocompletado con la propuesta de IA.', 'success');
+      },
+      error: (err) => {
+        this.isDesigningWithAi.set(false);
+        this.aiJobError.set(
+          readApiError(err, 'No se pudo generar el borrador de vacante con IA.')
+        );
+      }
+    });
+  }
+
+  applyJobBlueprintToForm(bp: JobBlueprintSuggestion): void {
+    const salary = this.agentService.parseSalaryRangeSoles(bp.estimatedSalaryRangeSoles);
+    const normalizedModality = this.agentService.normalizeModality(bp.suggestedModality);
+    const normalizedLevel = this.agentService.normalizeExperienceLevel(bp.suggestedExperienceLevel);
+    const cleanSkills = Array.from(
+      new Set((bp.recommendedSkills || []).map((s) => s.trim()).filter(Boolean))
+    );
+
+    const suggestedRequirements =
+      this.jobForm.requirements.trim() ||
+      `Nivel sugerido: ${experienceLabel(normalizedLevel)}.${
+        cleanSkills.length > 0
+          ? ` Conocimientos clave en ${cleanSkills.join(', ')}.`
+          : ''
+      }`;
+
+    this.jobForm = {
+      ...this.jobForm,
+      title: bp.roleTitle?.trim() || this.jobForm.title,
+      description: bp.optimizedDescription?.trim() || this.jobForm.description,
+      requirements: suggestedRequirements,
+      requiredSkills: cleanSkills.length > 0 ? cleanSkills : this.jobForm.requiredSkills,
+      modality: normalizedModality,
+      experienceLevel: normalizedLevel,
+      minSalary: salary.minSalary ?? this.jobForm.minSalary,
+      maxSalary: salary.maxSalary ?? this.jobForm.maxSalary
+    };
+    this.aiSalaryHint.set(bp.estimatedSalaryRangeSoles?.trim() || null);
   }
 
   onSkillInputKey(query: string): void {
@@ -658,7 +795,7 @@ export class RecruiterJobs implements OnInit {
           );
         } else if (newStatus === 'ACCEPTED') {
           this.showToast(
-            `🎉 ¡${candidate.firstName} ${candidate.lastName} ha sido CONTRATADO en la vacante!`,
+            `¡${candidate.firstName} ${candidate.lastName} ha sido CONTRATADO en la vacante!`,
             'success'
           );
         } else if (newStatus === 'REJECTED') {
@@ -696,8 +833,12 @@ export class RecruiterJobs implements OnInit {
       this.showToast('Este candidato aún no ha adjuntado un archivo de CV en su perfil.', 'warning');
       return;
     }
+    if (!isSafeDownloadUrl(cvUrl)) {
+      this.showToast('El enlace del CV del candidato no es válido.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = cvUrl;
+    link.href = cvUrl.trim();
     link.download = cvName;
     link.click();
   }
@@ -707,15 +848,7 @@ export class RecruiterJobs implements OnInit {
   }
 
   institutionInitials(name?: string | null): string {
-    if (!name) return 'UNI';
-    return (
-      name
-        .split(/\s+/)
-        .filter((w) => w.length > 2)
-        .slice(0, 3)
-        .map((w) => w[0].toUpperCase())
-        .join('') || 'UNI'
-    );
+    return computeInstitutionInitials(name);
   }
 
   // =========================================================================
@@ -774,13 +907,10 @@ export class RecruiterJobs implements OnInit {
   }
 
   formatRelativeDate(value: unknown): string {
-    const d = toDate(value);
-    if (!d) return 'Reciente';
-    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
+    return formatShortDate(value);
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => this.toast.set(null), 4200);
+    this.toastService.show(message, type, 4200);
   }
 }

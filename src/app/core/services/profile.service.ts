@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
 import {
   InstitutionProfileRequest,
   InstitutionProfileResponse,
@@ -23,14 +24,16 @@ import {
 })
 export class ProfileService {
   private readonly http = inject(HttpClient);
+  private readonly authService = inject(AuthService);
   private readonly API_URL = `${environment.apiUrl}/profiles`;
-  private readonly recruiterApi = `${environment.apiUrl}/recruiter`;
 
   /* ==============================
      POSTULANT PROFILE
      ============================== */
   getMyPostulantProfile(): Observable<PostulantProfileResponse> {
-    return this.http.get<PostulantProfileResponse>(`${this.API_URL}/postulant/me`);
+    return this.http
+      .get<PostulantProfileResponse>(`${this.API_URL}/postulant/me`)
+      .pipe(tap((p) => this.syncPostulantIdentity(p)));
   }
 
   createPostulantProfile(request: PostulantProfileRequest): Observable<PostulantProfileResponse> {
@@ -40,7 +43,9 @@ export class ProfileService {
   }
 
   updatePostulantProfile(request: PostulantProfileUpdate): Observable<PostulantProfileResponse> {
-    return this.http.put<PostulantProfileResponse>(`${this.API_URL}/postulant/me`, request);
+    return this.http
+      .put<PostulantProfileResponse>(`${this.API_URL}/postulant/me`, request)
+      .pipe(tap((p) => this.syncPostulantIdentity(p)));
   }
 
   addSkill(request: StudentSkillRequest): Observable<StudentSkillResponse> {
@@ -66,7 +71,9 @@ export class ProfileService {
      RECRUITER PROFILE
      ============================== */
   getMyRecruiterProfile(): Observable<RecruiterProfileResponse> {
-    return this.http.get<RecruiterProfileResponse>(`${this.API_URL}/recruiter/me`);
+    return this.http
+      .get<RecruiterProfileResponse>(`${this.API_URL}/recruiter/me`)
+      .pipe(tap((r) => this.syncRecruiterIdentity(r)));
   }
 
   createRecruiterProfile(request: RecruiterProfileRequest): Observable<RecruiterProfileResponse> {
@@ -76,7 +83,9 @@ export class ProfileService {
   }
 
   updateRecruiterProfile(request: RecruiterProfileUpdate): Observable<RecruiterProfileResponse> {
-    return this.http.put<RecruiterProfileResponse>(`${this.API_URL}/recruiter/me`, request);
+    return this.http
+      .put<RecruiterProfileResponse>(`${this.API_URL}/recruiter/me`, request)
+      .pipe(tap((r) => this.syncRecruiterIdentity(r)));
   }
 
   getRecruiterPublicJobs(recruiterId: string): Observable<any[]> {
@@ -89,7 +98,9 @@ export class ProfileService {
      INSTITUTION PROFILE
      ============================== */
   getMyInstitutionProfile(): Observable<InstitutionProfileResponse> {
-    return this.http.get<InstitutionProfileResponse>(`${this.API_URL}/institution/me`);
+    return this.http
+      .get<InstitutionProfileResponse>(`${this.API_URL}/institution/me`)
+      .pipe(tap((i) => this.syncInstitutionIdentity(i)));
   }
 
   createInstitutionProfile(request: InstitutionProfileRequest): Observable<string> {
@@ -97,7 +108,9 @@ export class ProfileService {
   }
 
   updateMyInstitutionProfile(request: InstitutionProfileUpdate): Observable<InstitutionProfileResponse> {
-    return this.http.put<InstitutionProfileResponse>(`${this.API_URL}/institution/me`, request);
+    return this.http
+      .put<InstitutionProfileResponse>(`${this.API_URL}/institution/me`, request)
+      .pipe(tap((i) => this.syncInstitutionIdentity(i)));
   }
 
   getInstitutionsDirectory(): Observable<InstitutionSummary[]> {
@@ -140,5 +153,32 @@ export class ProfileService {
       `${this.API_URL}/organization/resend-code`,
       {}
     );
+  }
+
+  private syncPostulantIdentity(p: PostulantProfileResponse): void {
+    const displayName = `${p.firstName || ''} ${p.lastName || ''}`.trim();
+    const headline =
+      p.headline?.trim() || (p.career?.trim() ? `Estudiante de ${p.career.trim()}` : 'Talento profesional');
+    this.authService.updateCachedIdentity({
+      displayName: displayName || null,
+      avatarUrl: p.avatarUrl ?? null,
+      headline
+    });
+  }
+
+  private syncRecruiterIdentity(r: RecruiterProfileResponse): void {
+    this.authService.updateCachedIdentity({
+      displayName: r.companyName || null,
+      avatarUrl: r.companyLogoUrl ?? null,
+      headline: r.headline?.trim() || r.industry?.trim() || 'Cuenta Corporativa'
+    });
+  }
+
+  private syncInstitutionIdentity(i: InstitutionProfileResponse): void {
+    this.authService.updateCachedIdentity({
+      displayName: i.name || null,
+      avatarUrl: i.logoUrl ?? null,
+      headline: i.domain?.trim() ? `Dominio: ${i.domain.trim()}` : 'Institución Oficial'
+    });
   }
 }

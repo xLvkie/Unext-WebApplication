@@ -1,0 +1,33 @@
+@if (items().length > 0) {
+  <nav aria-label="Ruta de navegación" class="flex items-center gap-1.5 text-[12px] text-[#6B7280] overflow-x-auto no-scrollbar">
+    @for (item of items(); track item.label; let first = $first; let last = $last) {
+      @if (!first) {
+        <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+        </svg>
+      }
+
+      @if (item.route && !last) {
+        <a
+          [routerLink]="item.route"
+          [queryParams]="item.queryParams"
+          class="inline-flex items-center gap-1 font-medium text-[#6B7280] hover:text-[#274DEA] transition-colors whitespace-nowrap"
+        >
+          @if (first && item.label.toLowerCase() === 'inicio') {
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+            </svg>
+          }
+          <span>{{ item.label }}</span>
+        </a>
+      } @else {
+        <span
+          [attr.aria-current]="last ? 'page' : null"
+          [ngClass]="last ? 'text-gray-900 font-semibold truncate max-w-[240px] sm:max-w-xs' : 'whitespace-nowrap'"
+        >
+          {{ item.label }}
+        </span>
+      }
+    }
+  </nav>
+}

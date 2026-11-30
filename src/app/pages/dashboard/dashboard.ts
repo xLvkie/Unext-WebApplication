@@ -1,16 +1,25 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, NgZone, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
-import { Navbar } from '../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../shared/components/toast/toast';
+import { CreatePostModal } from '../../shared/components/create-post-modal/create-post-modal';
+import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
+import { KebabMenu, KebabMenuItem } from '../../shared/components/kebab-menu/kebab-menu';
+import { AiMarkdownPipe } from '../../shared/pipes/ai-markdown.pipe';
+import { ToastService, ToastType } from '../../core/services/toast.service';
 import { FeedService } from '../../core/services/feed.service';
 import { JobService } from '../../core/services/job.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { AuthService } from '../../core/services/auth.service';
-import { FeedPostResponse } from '../../core/models/feed.model';
+import { AgentService } from '../../core/services/agent.service';
+import {
+  EmployabilityInsightsResponse,
+  JobBlueprintSuggestion,
+  TalentAnalysisResponse
+} from '../../core/models/agent.model';
+import { FeedPostResponse, maxImportantPostsForRole } from '../../core/models/feed.model';
 import {
   JobApplication,
   JobOffer,
@@ -22,14 +31,20 @@ import {
   RecruiterProfileResponse
 } from '../../core/models/profile.model';
 import { readApiError } from '../../core/utils/api-error';
-import { applicationLabel } from '../../core/utils/labels';
-import { toDate } from '../../core/utils/format';
-import { processFeedMediaFile } from '../../core/utils/file-media';
+import { applicationLabel, experienceLabel, modalityLabel } from '../../core/utils/labels';
+import {
+  formatExpirationRemaining as formatExpirationRemainingUtil,
+  formatRelativeTime
+} from '../../core/utils/format';
+import { isVideoUrl, processFeedMediaFileDetailed } from '../../core/utils/file-media';
 
 export interface MediaAttachmentPreview {
   dataUrl: string;
   type: 'image' | 'video' | 'gif';
   name: string;
+  formatBadge: string;
+  sizeLabel: string;
+  wasCompressed: boolean;
 }
 
 export interface RecruiterCandidateSummary {
@@ -57,19 +72,10 @@ export interface PendingValidationItem {
   status: string;
 }
 
-export interface AiJobBlueprint {
-  roleTitle: string;
-  suggestedModality: string;
-  suggestedLevel: string;
-  salaryRange: string;
-  recommendedSkills: string[];
-  optimizedDescription: string;
-}
-
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast],
+  imports: [CommonModule, FormsModule, RouterLink, CreatePostModal, UserAvatar, KebabMenu, AiMarkdownPipe],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
@@ -78,7 +84,10 @@ export class Dashboard implements OnInit {
   private jobService = inject(JobService);
   private profileService = inject(ProfileService);
   private authService = inject(AuthService);
+  private agentService = inject(AgentService);
+  private toastService = inject(ToastService);
   private http = inject(HttpClient);
+  private ngZone = inject(NgZone);
   readonly router = inject(Router);
 
   posts = signal<FeedPostResponse[]>([]);
@@ -109,6 +118,7 @@ export class Dashboard implements OnInit {
   });
 
   isLoadingFeed = signal(false);
+  isLoadingProfile = signal(true);
   isProfileIncomplete = signal(false);
 
   profile = signal<PostulantProfileResponse>({
@@ -125,12 +135,7 @@ export class Dashboard implements OnInit {
 
   currentRole = computed(() => this.authService.getStoredRole() || 'POSTULANT');
 
-  maxImportantPosts = computed(() => {
-    const role = this.currentRole();
-    if (role === 'INSTITUTION') return 6;
-    if (role === 'RECRUITER') return 5;
-    return 3;
-  });
+  maxImportantPosts = computed(() => maxImportantPostsForRole(this.currentRole()));
 
   myImportantPostsCount = computed(
     () =>
@@ -139,10 +144,21 @@ export class Dashboard implements OnInit {
       ).length
   );
 
+  effectiveAvatarUrl = computed(
+    () => this.profile().avatarUrl || this.authService.userAvatarUrl() || null
+  );
+
+  effectiveHeadline = computed(
+    () => this.profile().headline || this.authService.userHeadline() || ''
+  );
+
   fullName = computed(() => {
     const first = this.profile().firstName?.trim();
     const last = this.profile().lastName?.trim();
-    return first || last ? `${first} ${last}`.trim() : 'Mi Cuenta';
+    if (first || last) {
+      return `${first} ${last}`.trim();
+    }
+    return this.authService.userDisplayName()?.trim() || 'Mi Cuenta';
   });
 
   userInitials = computed(() => {
@@ -185,34 +201,45 @@ export class Dashboard implements OnInit {
     return null;
   });
 
-  // Creación de Post
+  // Creación y Edición de Post
   newPostContent = '';
   newPostImportant = false;
   selectedMedia = signal<MediaAttachmentPreview[]>([]);
   isPosting = signal(false);
+  isProcessingMedia = signal(false);
+  mediaProgressText = signal('');
+  mediaProgressPercent = signal<number | null>(null);
+  togglingPostId = signal<string | null>(null);
+  isEditPostModalOpen = signal(false);
+  editingPost = signal<FeedPostResponse | null>(null);
 
   openComments = signal<Record<string, boolean>>({});
   commentDrafts: Record<string, string> = {};
-  toast = signal<ToastData | null>(null);
 
-  // Modales Postulante vs Reclutador
+  // Modales Postulante vs Reclutador vs Institución (IA)
+  showTalentAnalysisModal = signal(false);
   selectedJobForAi = signal<JobRecommendationResponse | null>(null);
   isAnalyzingAi = signal(false);
+  talentAnalysis = signal<TalentAnalysisResponse | null>(null);
+  talentAnalysisError = signal<string | null>(null);
+  talentTargetRole = '';
   showValidationModal = signal(false);
 
   // Modales de Funciones Inteligentes IA para el Reclutador
   showRecruiterOptimizerModal = signal(false);
   showRecruiterRadarModal = signal(false);
-  aiRolePrompt = 'Desarrollador Full Stack Junior / Practicante';
-  generatedBlueprint = signal<AiJobBlueprint>({
-    roleTitle: 'Desarrollador Full Stack Junior (Angular + Spring Boot)',
-    suggestedModality: 'HYBRID',
-    suggestedLevel: 'JUNIOR',
-    salaryRange: 'S/. 1,800 - S/. 2,800 al mes',
-    recommendedSkills: ['Angular', 'TypeScript', 'Java', 'Spring Boot', 'PostgreSQL', 'Git'],
-    optimizedDescription:
-      'Buscamos talento universitario o recién egresado apasionado por el desarrollo de aplicaciones web escalables, con bases sólidas en arquitectura REST, componentes standalone en Angular y persistencia relacional.'
-  });
+  isDesigningJob = signal(false);
+  jobDesignError = signal<string | null>(null);
+  aiRolePrompt = '';
+  generatedBlueprint = signal<JobBlueprintSuggestion | null>(null);
+
+  // Modal Ejecutivo de Empleabilidad IA para la Institución
+  showInstitutionInsightsModal = signal(false);
+  isLoadingInsights = signal(false);
+  institutionInsights = signal<EmployabilityInsightsResponse | null>(null);
+  institutionInsightsError = signal<string | null>(null);
+  insightsCareerFilter = '';
+  insightsFocusQuestion = '';
 
   ngOnInit(): void {
     if (!this.authService.getToken()) {
@@ -237,13 +264,18 @@ export class Dashboard implements OnInit {
     });
 
     const role = this.currentRole();
+    this.isLoadingProfile.set(true);
     if (role === 'POSTULANT') {
       this.profileService.getMyPostulantProfile().subscribe({
         next: (data) => {
           this.profile.set(data);
           this.isProfileIncomplete.set(false);
+          this.isLoadingProfile.set(false);
         },
-        error: () => this.isProfileIncomplete.set(true)
+        error: () => {
+          this.isProfileIncomplete.set(true);
+          this.isLoadingProfile.set(false);
+        }
       });
 
       this.jobService.getRecommendations().subscribe({
@@ -274,8 +306,12 @@ export class Dashboard implements OnInit {
             institutionName: 'Organización Corporativa',
             skills: []
           });
+          this.isLoadingProfile.set(false);
         },
-        error: () => this.isProfileIncomplete.set(true)
+        error: () => {
+          this.isProfileIncomplete.set(true);
+          this.isLoadingProfile.set(false);
+        }
       });
 
       // Cargar vacantes del reclutador y conteo de postulaciones recibidas
@@ -302,11 +338,17 @@ export class Dashboard implements OnInit {
             institutionName: data.name || 'Institución Oficial',
             skills: []
           });
+          this.isLoadingProfile.set(false);
         },
-        error: () => this.isProfileIncomplete.set(true)
+        error: () => {
+          this.isProfileIncomplete.set(true);
+          this.isLoadingProfile.set(false);
+        }
       });
 
       this.loadInstitutionDashboardWidgets();
+    } else {
+      this.isLoadingProfile.set(false);
     }
   }
 
@@ -424,12 +466,11 @@ export class Dashboard implements OnInit {
   }
 
   // =========================================================================
-  // CONTENEDORES VISUALES DE IA (Lógica pendiente de implementar más adelante)
+  // INTEGRACIÓN DE INTELIGENCIA ARTIFICIAL GENERATIVA POR SEGMENTO
   // =========================================================================
   handleHeaderIntelligentAction(): void {
     if (this.currentRole() === 'INSTITUTION') {
-      // Función inteligente IA para institución (próximamente) - no hace nada por ahora
-      return;
+      this.openInstitutionInsightsModal();
     } else if (this.currentRole() === 'RECRUITER') {
       this.openRecruiterJobOptimizer();
     } else {
@@ -438,28 +479,120 @@ export class Dashboard implements OnInit {
   }
 
   openRecruiterJobOptimizer(): void {
-    // TODO: Conectar más adelante con el endpoint o servicio de IA para generar borradores
+    this.jobDesignError.set(null);
     this.showRecruiterOptimizerModal.set(true);
   }
 
-  generateBlueprintFromPrompt(): void {
-    // TODO: Aquí se implementará la lógica de generación y optimización de vacante con IA
-    this.showToast('El motor de IA se conectará en una siguiente fase.', 'info');
+  generateBlueprintFromPrompt(presetPrompt?: string): void {
+    const prompt = (presetPrompt ?? this.aiRolePrompt).trim();
+    if (!prompt) {
+      this.jobDesignError.set('Describe el puesto o perfil que deseas diseñar con IA.');
+      return;
+    }
+    if (presetPrompt) {
+      this.aiRolePrompt = presetPrompt;
+    }
+
+    this.isDesigningJob.set(true);
+    this.jobDesignError.set(null);
+
+    this.agentService.designJob(prompt.slice(0, 1000)).subscribe({
+      next: (blueprint) => {
+        this.generatedBlueprint.set(blueprint);
+        this.isDesigningJob.set(false);
+      },
+      error: (err) => {
+        this.isDesigningJob.set(false);
+        this.jobDesignError.set(
+          readApiError(err, 'No se pudo generar la propuesta de vacante con IA.')
+        );
+      }
+    });
   }
 
   copyBlueprintAndGoToJobs(): void {
-    // TODO: Pasar los parámetros generados por IA al creador de vacantes
+    const blueprint = this.generatedBlueprint();
+    if (blueprint) {
+      this.agentService.setPendingJobBlueprint(blueprint);
+    }
     this.showRecruiterOptimizerModal.set(false);
     this.router.navigate(['/recruiter/jobs']);
   }
 
-  openAiAnalysis(job: JobRecommendationResponse | undefined): void {
-    // TODO: Aquí se implementará el cálculo detallado de compatibilidad IA para el postulante
-    if (!job) {
-      this.showToast('Vista previa de compatibilidad IA (lógica pendiente).', 'info');
-      return;
+  openAiAnalysis(job?: JobRecommendationResponse): void {
+    this.selectedJobForAi.set(job ?? null);
+    this.talentTargetRole = job?.title || '';
+    this.talentAnalysisError.set(null);
+    this.showTalentAnalysisModal.set(true);
+    this.runTalentAnalysis();
+  }
+
+  runTalentAnalysis(): void {
+    if (this.isAnalyzingAi()) return;
+
+    const targetRole = this.talentTargetRole.trim();
+    this.isAnalyzingAi.set(true);
+    this.talentAnalysisError.set(null);
+
+    this.agentService
+      .analyzePostulantTalent(targetRole ? { targetRole: targetRole.slice(0, 300) } : {})
+      .subscribe({
+        next: (analysis) => {
+          this.talentAnalysis.set(analysis);
+          this.isAnalyzingAi.set(false);
+        },
+        error: (err) => {
+          this.isAnalyzingAi.set(false);
+          this.talentAnalysisError.set(
+            readApiError(err, 'No se pudo generar el diagnóstico de talento con IA.')
+          );
+        }
+      });
+  }
+
+  openInstitutionInsightsModal(): void {
+    this.institutionInsightsError.set(null);
+    this.showInstitutionInsightsModal.set(true);
+    if (!this.institutionInsights()) {
+      this.runInstitutionInsights();
     }
-    this.selectedJobForAi.set(job);
+  }
+
+  runInstitutionInsights(): void {
+    if (this.isLoadingInsights()) return;
+
+    this.isLoadingInsights.set(true);
+    this.institutionInsightsError.set(null);
+
+    this.agentService
+      .generateEmployabilityInsights({
+        career: this.insightsCareerFilter.trim() || undefined,
+        focusQuestion: this.insightsFocusQuestion.trim() || undefined
+      })
+      .subscribe({
+        next: (insights) => {
+          this.institutionInsights.set(insights);
+          this.isLoadingInsights.set(false);
+        },
+        error: (err) => {
+          this.isLoadingInsights.set(false);
+          this.institutionInsightsError.set(
+            readApiError(err, 'No se pudo generar el diagnóstico de empleabilidad.')
+          );
+        }
+      });
+  }
+
+  closeInstitutionInsightsModal(): void {
+    this.showInstitutionInsightsModal.set(false);
+  }
+
+  modalityText(value: string | null | undefined): string {
+    return modalityLabel(value);
+  }
+
+  experienceText(value: string | null | undefined): string {
+    return experienceLabel(value);
   }
 
   // =========================================================================
@@ -477,21 +610,51 @@ export class Dashboard implements OnInit {
       return;
     }
 
-    for (const file of Array.from(files)) {
-      try {
-        const dataUrl = await processFeedMediaFile(file);
-        const type: 'image' | 'video' | 'gif' = file.type.startsWith('video/')
-          ? 'video'
-          : file.type === 'image/gif'
-          ? 'gif'
-          : 'image';
+    this.isProcessingMedia.set(true);
 
-        this.selectedMedia.update((list) => [...list, { dataUrl, type, name: file.name }]);
-      } catch (err: any) {
-        this.showToast(err?.message || 'Archivo multimedia no válido.', 'error');
+    for (const file of Array.from(files)) {
+      this.mediaProgressText.set(`Procesando ${file.name}...`);
+      this.mediaProgressPercent.set(null);
+
+      try {
+        const processed = await processFeedMediaFileDetailed(file, (progress) => {
+          this.ngZone.run(() => {
+            this.mediaProgressText.set(progress.message);
+            this.mediaProgressPercent.set(progress.percent ?? null);
+          });
+        });
+
+        const formatBadge =
+          processed.mediaType === 'gif'
+            ? 'GIF'
+            : processed.mediaType === 'video'
+              ? processed.mimeType.includes('webm')
+                ? 'WEBM'
+                : 'VIDEO'
+              : processed.mimeType.includes('webp')
+                ? 'WEBP'
+                : 'IMG';
+
+        this.selectedMedia.update((list) => [
+          ...list,
+          {
+            dataUrl: processed.dataUrl,
+            type: processed.mediaType,
+            name: file.name,
+            formatBadge,
+            sizeLabel: processed.optimizedSizeLabel,
+            wasCompressed: processed.wasCompressed
+          }
+        ]);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Archivo multimedia no válido.';
+        this.showToast(msg, 'error');
       }
     }
 
+    this.isProcessingMedia.set(false);
+    this.mediaProgressText.set('');
+    this.mediaProgressPercent.set(null);
     input.value = '';
   }
 
@@ -500,7 +663,7 @@ export class Dashboard implements OnInit {
   }
 
   isVideoMedia(url: string): boolean {
-    return url.startsWith('data:video/') || /\.(mp4|webm|ogg)$/i.test(url);
+    return isVideoUrl(url);
   }
 
   handleCreatePost(): void {
@@ -554,23 +717,26 @@ export class Dashboard implements OnInit {
   }
 
   handleToggleImportant(post: FeedPostResponse): void {
-    this.feedService.toggleImportant(post.id).subscribe({
+    if (this.togglingPostId()) return;
+    this.togglingPostId.set(post.id);
+
+    this.feedService.toggleImportant(post.id, !post.isImportant).subscribe({
       next: (updated) => {
+        this.togglingPostId.set(null);
         this.posts.update((items) =>
           items.map((p) =>
-            p.id === post.id
-              ? { ...p, isImportant: updated.isImportant, expiresAt: updated.expiresAt }
-              : p
+            p.id === post.id ? { ...p, ...updated, comments: p.comments } : p
           )
         );
         this.showToast(
           updated.isImportant
-            ? '📌 Publicación marcada como importante (no caducará y se mostrará en tu perfil).'
+            ? 'Publicación marcada como importante (no caducará y se mostrará en tu perfil).'
             : 'Publicación removida de importantes (caducará en 7 días).',
           'info'
         );
       },
       error: (err) => {
+        this.togglingPostId.set(null);
         this.showToast(
           readApiError(
             err,
@@ -580,6 +746,78 @@ export class Dashboard implements OnInit {
         );
       }
     });
+  }
+
+  postKebabItems(post: FeedPostResponse): KebabMenuItem[] {
+    return [
+      {
+        id: 'toggle-important',
+        label: post.isImportant ? 'Quitar de importantes' : 'Destacar en perfil',
+        icon: 'pin',
+        variant: 'warning',
+        disabled: this.togglingPostId() === post.id
+      },
+      {
+        id: 'edit',
+        label: 'Editar publicación',
+        icon: 'edit'
+      },
+      {
+        id: 'copy',
+        label: 'Copiar enlace',
+        icon: 'copy'
+      },
+      {
+        id: 'delete',
+        label: 'Eliminar publicación',
+        icon: 'trash',
+        variant: 'danger'
+      }
+    ];
+  }
+
+  handlePostKebabAction(actionId: string, post: FeedPostResponse): void {
+    switch (actionId) {
+      case 'toggle-important':
+        this.handleToggleImportant(post);
+        break;
+      case 'edit':
+        this.openEditPostModal(post);
+        break;
+      case 'copy':
+        this.copyPostLink(post);
+        break;
+      case 'delete':
+        this.handleDeletePost(post.id);
+        break;
+    }
+  }
+
+  copyPostLink(post: FeedPostResponse): void {
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/feed#${post.id}` : '';
+    if (url && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    this.showToast('Enlace de la publicación copiado al portapapeles.', 'info');
+  }
+
+  openEditPostModal(post: FeedPostResponse): void {
+    this.editingPost.set(post);
+    this.isEditPostModalOpen.set(true);
+  }
+
+  closeEditPostModal(): void {
+    this.isEditPostModalOpen.set(false);
+    this.editingPost.set(null);
+  }
+
+  onPostUpdated(updated: FeedPostResponse): void {
+    this.posts.update((items) =>
+      items.map((p) =>
+        p.id === updated.id ? { ...p, ...updated, comments: p.comments } : p
+      )
+    );
+    this.showToast('Publicación actualizada correctamente.', 'success');
   }
 
   navigateToAuthorProfile(
@@ -725,6 +963,7 @@ export class Dashboard implements OnInit {
   }
 
   closeAiModal(): void {
+    this.showTalentAnalysisModal.set(false);
     this.selectedJobForAi.set(null);
   }
 
@@ -737,34 +976,14 @@ export class Dashboard implements OnInit {
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => {
-      this.toast.set(null);
-    }, 4000);
+    this.toastService.show(message, type);
   }
 
   formatDate(value: unknown): string {
-    const d = toDate(value);
-    if (!d) return 'Reciente';
-    const now = new Date();
-    const diffMinutes = Math.floor((now.getTime() - d.getTime()) / (1000 * 60));
-
-    if (diffMinutes < 1) return 'Hace un momento';
-    if (diffMinutes < 60) return `Hace ${diffMinutes} min`;
-    const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours < 24) return `Hace ${diffHours} h`;
-    const diffDays = Math.floor(diffHours / 24);
-    return `Hace ${diffDays} d`;
+    return formatRelativeTime(value);
   }
 
   formatExpirationRemaining(expiresAt: unknown): string {
-    const exp = toDate(expiresAt);
-    if (!exp) return '7 días';
-    const diffMs = exp.getTime() - Date.now();
-    if (diffMs <= 0) return 'Por expirar';
-    const diffHours = Math.ceil(diffMs / (1000 * 60 * 60));
-    if (diffHours < 24) return `${diffHours} h restantes`;
-    const diffDays = Math.ceil(diffHours / 24);
-    return `${diffDays} d restantes`;
+    return formatExpirationRemainingUtil(expiresAt, { fallback: '7 días', compact: true });
   }
 }

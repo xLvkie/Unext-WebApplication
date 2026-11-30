@@ -1,10 +1,12 @@
 <div class="space-y-4">
 
   <!-- CARD 1: PUBLICACIONES IMPORTANTES DEL USUARIO -->
-  <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 space-y-3.5">
+  <div class="unext-card p-5 space-y-3.5">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-1.5">
-        <span class="text-sm">📌</span>
+        <svg class="w-4 h-4 text-[#B45309] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+        </svg>
         <h3 class="text-[15px] font-bold text-gray-900">Publicaciones importantes</h3>
       </div>
       <span class="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[11px] font-extrabold">
@@ -25,10 +27,13 @@
               <button
                 type="button"
                 (click)="unpinPost.emit(post.id)"
-                class="text-[#B45309] hover:text-[#EF4444] font-bold"
+                class="inline-flex items-center gap-1 text-[#B45309] hover:text-[#EF4444] font-bold transition"
                 title="Quitar de importantes"
               >
-                Desfijar ✕
+                <span>Desfijar</span>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
               </button>
             }
           </div>
@@ -48,46 +53,74 @@
           }
 
           <div class="flex items-center justify-between text-[10px] text-[#6B7280] pt-1 border-t border-gray-100">
-            <span>👍 {{ post.likesCount }}</span>
-            <span>💬 {{ post.commentsCount }}</span>
+            <span>{{ post.likesCount }} me gusta</span>
+            <span>{{ post.commentsCount }} comentarios</span>
           </div>
         </div>
       } @empty {
         <div class="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-gray-200 text-center">
           <p class="text-[12px] font-semibold text-gray-700">Sin publicaciones fijadas</p>
           <p class="text-[11px] text-[#6B7280] mt-0.5">
-            Marca el ícono 📌 en tus publicaciones del Feed para fijar hasta {{ maxImportantPosts() }} aquí.
+            Destaca publicaciones desde tu perfil o el Feed para fijar hasta {{ maxImportantPosts() }} aquí.
           </p>
-          <a routerLink="/feed" class="inline-block mt-2 text-[11px] font-bold text-[#274DEA] hover:underline">
-            Ir al Feed →
-          </a>
+          @if (isOwnProfile()) {
+            <button
+              type="button"
+              (click)="createPost.emit()"
+              class="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-[#274DEA] hover:underline"
+            >
+              <span>+ Crear publicación</span>
+            </button>
+          } @else {
+            <a routerLink="/feed" class="inline-flex items-center gap-1 mt-2 text-[11px] font-bold text-[#274DEA] hover:underline">
+              <span>Ir al Feed</span>
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
+            </a>
+          }
         </div>
       }
     </div>
   </div>
 
   <!-- CARD 2: PERSONAS EN LA RED -->
-  <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5">
+  <div class="unext-card p-5">
     <h3 class="text-[15px] font-bold text-gray-900">Personas en la red</h3>
     <p class="text-[12px] text-[#6B7280]">Conecta con otros perfiles en Unext</p>
 
     <div class="mt-4 space-y-4">
-      @for (peer of suggestedPeers(); track peer.userId) {
-        <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
-          <div class="w-10 h-10 rounded-full bg-[#274DEA]/10 text-[#274DEA] font-bold text-xs flex items-center justify-center shrink-0">
-            {{ peer.name.charAt(0).toUpperCase() }}
+      @if (peersLoading() && suggestedPeers().length === 0) {
+        @for (sk of [1, 2, 3]; track sk) {
+          <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0 animate-pulse">
+            <div class="w-10 h-10 rounded-full bg-gray-200 shrink-0"></div>
+            <div class="flex-1 space-y-2">
+              <div class="h-3.5 w-28 rounded bg-gray-200"></div>
+              <div class="h-2.5 w-36 rounded bg-gray-100"></div>
+            </div>
           </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
-            <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
-            <a
-              routerLink="/messages"
-              class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full border border-gray-500 text-gray-700 hover:bg-gray-100 text-[12px] font-semibold transition"
-            >
-              <span>+ Conectar</span>
-            </a>
+        }
+      } @else {
+        @for (peer of suggestedPeers(); track peer.userId) {
+          <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
+            <app-user-avatar
+              [src]="peer.avatarUrl"
+              [name]="peer.name || 'Usuario'"
+              size="sm"
+              [loading]="peersLoading()"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
+              <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
+              <a
+                routerLink="/messages"
+                class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full border border-gray-500 text-gray-700 hover:bg-gray-100 text-[12px] font-semibold transition"
+              >
+                <span>+ Conectar</span>
+              </a>
+            </div>
           </div>
-        </div>
+        }
       }
     </div>
   </div>

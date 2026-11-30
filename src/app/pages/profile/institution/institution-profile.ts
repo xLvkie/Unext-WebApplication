@@ -4,8 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
+import { BioOptimizerButton } from '../../../shared/components/bio-optimizer-button/bio-optimizer-button';
+import { CreatePostModal } from '../../../shared/components/create-post-modal/create-post-modal';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { KebabMenu, KebabMenuItem } from '../../../shared/components/kebab-menu/kebab-menu';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { FeedService } from '../../../core/services/feed.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -15,10 +18,14 @@ import {
   InstitutionProfileResponse,
   InstitutionProfileUpdate
 } from '../../../core/models/profile.model';
-import { FeedPostResponse } from '../../../core/models/feed.model';
+import { FeedPostResponse, maxImportantPostsForRole } from '../../../core/models/feed.model';
 import { readApiError } from '../../../core/utils/api-error';
-import { resizeImageFile } from '../../../core/utils/file-media';
-import { toDate } from '../../../core/utils/format';
+import { isVideoUrl, resizeImageFile } from '../../../core/utils/file-media';
+import {
+  formatExpirationRemaining as formatExpirationRemainingUtil,
+  formatShortDate,
+  institutionInitials as computeInstitutionInitials
+} from '../../../core/utils/format';
 
 export interface EndorsedCompanyItem {
   recruiterId: string;
@@ -29,7 +36,15 @@ export interface EndorsedCompanyItem {
 @Component({
   selector: 'app-institution-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Navbar, Toast],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    BioOptimizerButton,
+    CreatePostModal,
+    UserAvatar,
+    KebabMenu
+  ],
   templateUrl: './institution-profile.html'
 })
 export class InstitutionProfile implements OnInit {
@@ -38,11 +53,12 @@ export class InstitutionProfile implements OnInit {
   private authService = inject(AuthService);
   private http = inject(HttpClient);
   readonly directoryService = inject(DirectoryService);
+  private toastService = inject(ToastService);
   private router = inject(Router);
 
   readonly MAX_BANNER_TEXT = 35;
   readonly MAX_DESCRIPTION = 1500;
-  readonly MAX_IMPORTANT_POSTS = 6; 
+  readonly MAX_IMPORTANT_POSTS = maxImportantPostsForRole('INSTITUTION');
 
   isLoading = signal(true);
   isSaving = signal(false);
@@ -53,14 +69,18 @@ export class InstitutionProfile implements OnInit {
   isEditModalOpen = signal(false);
   isBannerModalOpen = signal(false);
   isOtpModalOpen = signal(false);
+  isPostModalOpen = signal(false);
+  editingPost = signal<FeedPostResponse | null>(null);
+  togglingPostId = signal<string | null>(null);
 
   // Pestaña activa en la Card de Publicaciones Oficiales
   postsTab = signal<'IMPORTANT' | 'NORMAL'>('IMPORTANT');
 
+  effectiveLogoUrl = computed(() => this.profile().logoUrl || this.authService.userAvatarUrl());
+
   otpCode = '';
   errorMessage = signal<string | null>(null);
   otpErrorMessage = signal<string | null>(null);
-  toast = signal<ToastData | null>(null);
 
   allInstitutionPosts = signal<FeedPostResponse[]>([]);
   endorsedCompanies = signal<EndorsedCompanyItem[]>([]);
@@ -108,17 +128,9 @@ export class InstitutionProfile implements OnInit {
     this.allInstitutionPosts().filter((p) => !p.isImportant)
   );
 
-  institutionInitials = computed(() => {
-    const name = this.profile().name?.trim() || 'Institución';
-    return (
-      name
-        .split(/\s+/)
-        .filter((w) => w.length > 2)
-        .slice(0, 3)
-        .map((w) => w.charAt(0).toUpperCase())
-        .join('') || 'UNI'
-    );
-  });
+  institutionInitials = computed(() =>
+    computeInstitutionInitials(this.profile().name?.trim() || 'Institución')
+  );
 
   safeDomain = computed(() => {
     const d = this.profile().domain?.trim();
@@ -249,28 +261,42 @@ export class InstitutionProfile implements OnInit {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
 
-    resizeImageFile(file, 400, 400).then((dataUrl) => {
-      this.form.logoUrl = dataUrl;
-      if (!this.isFirstTimeOnboarding()) {
-        this.quickSavePatch({ logoUrl: dataUrl }, 'Escudo institucional actualizado.');
-      }
-    });
+    resizeImageFile(file, 400, 400)
+      .then((dataUrl) => {
+        this.form.logoUrl = dataUrl;
+        if (!this.isFirstTimeOnboarding()) {
+          this.quickSavePatch({ logoUrl: dataUrl }, 'Escudo institucional actualizado.');
+        }
+      })
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.',
+          'error'
+        );
+      });
   }
 
   onBannerSelected(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
 
-    resizeImageFile(file, 1584, 396).then((dataUrl) => {
-      this.form.bannerUrl = dataUrl;
-      if (!this.isFirstTimeOnboarding()) {
-        this.quickSavePatch(
-          { bannerUrl: dataUrl },
-          'Portada institucional redimensionada (1584×396 px) y guardada.'
+    resizeImageFile(file, 1584, 396)
+      .then((dataUrl) => {
+        this.form.bannerUrl = dataUrl;
+        if (!this.isFirstTimeOnboarding()) {
+          this.quickSavePatch(
+            { bannerUrl: dataUrl },
+            'Portada institucional redimensionada (1584×396 px) y guardada.'
+          );
+          this.isBannerModalOpen.set(false);
+        }
+      })
+      .catch((err) => {
+        this.showToast(
+          err instanceof Error ? err.message : 'No se pudo procesar la imagen seleccionada.',
+          'error'
         );
-        this.isBannerModalOpen.set(false);
-      }
-    });
+      });
   }
 
   removeCustomBanner(): void {
@@ -526,24 +552,59 @@ export class InstitutionProfile implements OnInit {
   }
 
   // Manejo de Publicaciones Importantes vs Normales
+  openCreatePostModal(): void {
+    this.editingPost.set(null);
+    this.isPostModalOpen.set(true);
+  }
+
+  openEditPostModal(post: FeedPostResponse): void {
+    this.editingPost.set(post);
+    this.isPostModalOpen.set(true);
+  }
+
+  closePostModal(): void {
+    this.isPostModalOpen.set(false);
+    this.editingPost.set(null);
+  }
+
+  onPostCreated(created: FeedPostResponse): void {
+    this.allInstitutionPosts.update((list) => [created, ...list]);
+    this.postsTab.set(created.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast(
+      created.isImportant
+        ? 'Comunicado importante fijado en tu perfil y en el feed.'
+        : 'Comunicado publicado (activo por 7 días).',
+      'success'
+    );
+  }
+
+  onPostUpdated(updated: FeedPostResponse): void {
+    this.allInstitutionPosts.update((list) =>
+      list.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+    );
+    this.postsTab.set(updated.isImportant ? 'IMPORTANT' : 'NORMAL');
+    this.showToast('Comunicado actualizado correctamente.', 'success');
+  }
+
   handleToggleImportantPost(post: FeedPostResponse): void {
-    this.feedService.toggleImportant(post.id).subscribe({
+    if (this.togglingPostId()) return;
+    this.togglingPostId.set(post.id);
+
+    this.feedService.toggleImportant(post.id, !post.isImportant).subscribe({
       next: (updated) => {
+        this.togglingPostId.set(null);
         this.allInstitutionPosts.update((list) =>
-          list.map((p) =>
-            p.id === post.id
-              ? { ...p, isImportant: updated.isImportant, expiresAt: updated.expiresAt }
-              : p
-          )
+          list.map((p) => (p.id === post.id ? { ...p, ...updated } : p))
         );
         this.showToast(
           updated.isImportant
-            ? '📌 Comunicado fijado en Publicaciones Importantes.'
-            : 'Comunicado movido a Publicaciones Normales (expira en 7 días).',
+            ? 'Comunicado fijado en Comunicados Importantes (permanente).'
+            : 'Comunicado movido a Publicaciones Recientes (expira en 7 días).',
           'info'
         );
       },
       error: (err) => {
+        this.togglingPostId.set(null);
         this.showToast(
           readApiError(err, `Solo puedes fijar hasta ${this.MAX_IMPORTANT_POSTS} publicaciones importantes.`),
           'warning'
@@ -567,26 +628,42 @@ export class InstitutionProfile implements OnInit {
   }
 
   isVideo(url: string): boolean {
-    return url.startsWith('data:video/') || /\.(mp4|webm|ogg)$/i.test(url);
+    return isVideoUrl(url);
   }
 
   formatPostDate(value: unknown): string {
-    const d = toDate(value);
-    if (!d) return 'Reciente';
-    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
+    return formatShortDate(value);
   }
 
   formatExpirationRemaining(expiresAt: unknown): string {
-    const exp = toDate(expiresAt);
-    if (!exp) return '7 días restantes';
-    const diffMs = exp.getTime() - Date.now();
-    if (diffMs <= 0) return 'Por expirar';
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    return `${diffDays} días restantes`;
+    return formatExpirationRemainingUtil(expiresAt, { fallback: '7 días restantes' });
+  }
+
+  postKebabItems(post: FeedPostResponse): KebabMenuItem[] {
+    return [
+      { id: 'edit', label: 'Editar comunicado', icon: 'edit' },
+      {
+        id: 'pin',
+        label: post.isImportant ? 'Quitar de importantes' : 'Destacar comunicado',
+        icon: 'pin',
+        variant: 'warning',
+        disabled: this.togglingPostId() === post.id
+      },
+      { id: 'delete', label: 'Eliminar', icon: 'trash', variant: 'danger' }
+    ];
+  }
+
+  handlePostKebabAction(actionId: string, post: FeedPostResponse): void {
+    if (actionId === 'edit') {
+      this.openEditPostModal(post);
+    } else if (actionId === 'pin') {
+      this.handleToggleImportantPost(post);
+    } else if (actionId === 'delete') {
+      this.handleDeletePost(post.id);
+    }
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => this.toast.set(null), 4500);
+    this.toastService.show(message, type, 4500);
   }
 }

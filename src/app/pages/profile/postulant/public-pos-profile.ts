@@ -1,10 +1,12 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { Navbar } from '../../../shared/components/navbar/navbar';
-import { Toast, ToastData, ToastType } from '../../../shared/components/toast/toast';
 import { AlertModal } from '../../../shared/components/alert-modal/alert-modal';
+import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
+import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
+import { ToastService, ToastType } from '../../../core/services/toast.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { FeedService } from '../../../core/services/feed.service';
 import {
@@ -16,12 +18,18 @@ import { DirectoryService } from '../../../core/services/directory.service';
 import { PostulantProfileResponse } from '../../../core/models/profile.model';
 import { FeedPostResponse } from '../../../core/models/feed.model';
 import { readApiError } from '../../../core/utils/api-error';
-import { toDate } from '../../../core/utils/format';
+import {
+  formatExpirationRemaining as formatExpirationRemainingUtil,
+  formatShortDate,
+  institutionInitials as computeInstitutionInitials
+} from '../../../core/utils/format';
+import { isVideoUrl } from '../../../core/utils/file-media';
+import { isSafeDownloadUrl, safePdfResourceUrl } from '../../../core/utils/safe-url';
 
 @Component({
   selector: 'app-public-pos-profile',
   standalone: true,
-  imports: [CommonModule, RouterLink, Navbar, Toast, AlertModal],
+  imports: [CommonModule, RouterLink, AlertModal, Breadcrumbs, UserAvatar],
   templateUrl: './public-pos-profile.html'
 })
 export class PublicPosProfile implements OnInit {
@@ -32,6 +40,8 @@ export class PublicPosProfile implements OnInit {
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
   private sanitizer = inject(DomSanitizer);
+  private destroyRef = inject(DestroyRef);
+  private toastService = inject(ToastService);
   readonly directoryService = inject(DirectoryService);
 
   isLoading = signal(true);
@@ -60,8 +70,6 @@ export class PublicPosProfile implements OnInit {
   isRestrictionModalOpen = signal(false);
   restrictionModalMessage = signal('');
 
-  toast = signal<ToastData | null>(null);
-
   profile = signal<PostulantProfileResponse>({
     id: '',
     userId: '',
@@ -76,23 +84,21 @@ export class PublicPosProfile implements OnInit {
     return f || l ? `${f} ${l}`.trim() : 'Usuario de Unext';
   });
 
+  breadcrumbs = computed<BreadcrumbItem[]>(() => [
+    { label: 'Inicio', route: '/feed' },
+    { label: 'Mi Red', route: '/directory' },
+    { label: this.isLoading() ? 'Cargando perfil...' : this.fullName() }
+  ]);
+
   initials = computed(() => {
     const f = this.profile().firstName?.charAt(0) || '';
     const l = this.profile().lastName?.charAt(0) || '';
     return (f + l).toUpperCase() || 'U';
   });
 
-  institutionInitials = computed(() => {
-    const name = this.profile().institutionName || 'Universidad';
-    return (
-      name
-        .split(/\s+/)
-        .filter((w) => w.length > 2)
-        .slice(0, 3)
-        .map((w) => w[0].toUpperCase())
-        .join('') || 'UNI'
-    );
-  });
+  institutionInitials = computed(() =>
+    computeInstitutionInitials(this.profile().institutionName || 'Universidad')
+  );
 
   safeBannerTitle = computed(() => {
     const custom = this.profile().bannerText?.trim();
@@ -111,17 +117,15 @@ export class PublicPosProfile implements OnInit {
   );
 
   isPdfCv = computed(() => {
-    const url = this.profile().cvUrl || '';
+    const url = (this.profile().cvUrl || '').trim();
     const name = (this.profile().cvFileName || '').toLowerCase();
-    return url.startsWith('data:application/pdf') || name.endsWith('.pdf');
+    return url.startsWith('data:application/pdf;base64,') || name.endsWith('.pdf');
   });
 
   cvSafePreviewUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.profile().cvUrl;
     if (!url || !this.isPdfCv()) return null;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${url}#page=1&view=FitH&toolbar=0&navpanes=0&scrollbar=0`
-    );
+    return safePdfResourceUrl(url, this.sanitizer);
   });
 
   // Límite de 6 usuarios de la comunidad que se actualizan cada día
@@ -137,7 +141,7 @@ export class PublicPosProfile implements OnInit {
 
     this.directoryService.load().subscribe();
 
-    this.route.paramMap.subscribe((params) => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const roleParam = (params.get('role') || 'postulant').toUpperCase();
       const idParam = params.get('id') || '';
 
@@ -147,12 +151,14 @@ export class PublicPosProfile implements OnInit {
       }
 
       if (roleParam === 'RECRUITER') {
-        this.viewedRole.set('RECRUITER');
-      } else if (roleParam === 'INSTITUTION') {
-        this.viewedRole.set('INSTITUTION');
-      } else {
-        this.viewedRole.set('POSTULANT');
+        this.router.navigate(['/profile/view/recruiter', idParam], { replaceUrl: true });
+        return;
       }
+      if (roleParam === 'INSTITUTION') {
+        this.router.navigate(['/profile/view/institution', idParam], { replaceUrl: true });
+        return;
+      }
+      this.viewedRole.set('POSTULANT');
 
       this.loadPublicProfile(idParam);
     });
@@ -225,7 +231,12 @@ export class PublicPosProfile implements OnInit {
     if (!targetUserId) return;
 
     this.feedService.getPostsByUser(targetUserId).subscribe({
-      next: (posts) => this.allUserPosts.set(posts),
+      next: (posts) => {
+        this.allUserPosts.set(posts);
+        this.postsTab.set(
+          posts.some((p) => p.isImportant) || posts.length === 0 ? 'IMPORTANT' : 'NORMAL'
+        );
+      },
       error: () => this.allUserPosts.set([])
     });
 
@@ -301,33 +312,32 @@ export class PublicPosProfile implements OnInit {
   downloadCv(): void {
     const url = this.profile().cvUrl;
     if (!url) return;
+    if (!isSafeDownloadUrl(url)) {
+      this.showToast('El enlace del CV no es válido.', 'error');
+      return;
+    }
     const link = document.createElement('a');
-    link.href = url;
+    link.href = url.trim();
     link.download = this.profile().cvFileName || `CV-${this.fullName()}.pdf`;
     link.click();
   }
 
   isVideo(url: string): boolean {
-    return url.startsWith('data:video/') || /\.(mp4|webm|ogg)$/i.test(url);
+    return isVideoUrl(url);
   }
 
   formatPostDate(value: unknown): string {
-    const d = toDate(value);
-    if (!d) return 'Reciente';
-    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
+    return formatShortDate(value);
   }
 
   formatExpirationRemaining(expiresAt: unknown): string {
-    const exp = toDate(expiresAt);
-    if (!exp) return 'Publicación temporal';
-    const diffMs = exp.getTime() - Date.now();
-    if (diffMs <= 0) return 'Por expirar';
-    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-    return `${diffDays} d restantes`;
+    return formatExpirationRemainingUtil(expiresAt, {
+      fallback: 'Publicación temporal',
+      compact: true
+    });
   }
 
   showToast(message: string, type: ToastType = 'info'): void {
-    this.toast.set({ message, type });
-    setTimeout(() => this.toast.set(null), 4000);
+    this.toastService.show(message, type, 4000);
   }
 }
