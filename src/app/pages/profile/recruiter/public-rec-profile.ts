@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Title } from '@angular/platform-browser';
 import { AlertModal } from '../../../shared/components/alert-modal/alert-modal';
 import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
 import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
@@ -25,6 +26,7 @@ import {
 } from '../../../core/utils/format';
 import { isVideoUrl } from '../../../core/utils/file-media';
 import { safeExternalHttpUrl } from '../../../core/utils/safe-url';
+import { formatUnextTitle } from '../../../core/strategies/unext-title.strategy';
 
 @Component({
   selector: 'app-public-rec-profile',
@@ -39,6 +41,7 @@ export class PublicRecProfile implements OnInit {
   private feedService = inject(FeedService);
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
+  private title = inject(Title);
   private destroyRef = inject(DestroyRef);
   private toastService = inject(ToastService);
   readonly directoryService = inject(DirectoryService);
@@ -149,6 +152,7 @@ export class PublicRecProfile implements OnInit {
         }
         this.profile.set(data);
         this.isLoading.set(false);
+        this.title.setTitle(formatUnextTitle(data.companyName || 'Perfil de empresa'));
 
         if (data.id) {
           this.profileService.getRecruiterPublicJobs(data.id).subscribe({

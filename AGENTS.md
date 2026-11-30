@@ -50,11 +50,12 @@ El proyecto sigue una arquitectura modular por capas (`core`, `shared`, `pages`)
 src/
 ├── environments/
 │   └── environment.ts                         # Configuración de apiUrl ('/api')
+├── index.html                                 # Documento HTML raíz (`lang="es"`, título base `UNEXT | Talento universitario` y `<link rel="icon" type="image/svg+xml" href="favicon.svg">`)
 ├── styles.css                                 # Directivas Tailwind, fuente Montserrat y clases @layer components
 ├── main.ts                                    # Bootstrap de la aplicación con appConfig
 └── app/
-    ├── app.config.ts                          # Providers globales: Router + withViewTransitions(), ZoneChangeDetection, HttpClient + jwtInterceptor
-    ├── app.routes.ts                          # Mapa completo de rutas con carga diferida (loadComponent), guards y redirecciones por rol
+    ├── app.config.ts                          # Providers globales: Router + withViewTransitions(), UnextTitleStrategy, ZoneChangeDetection, HttpClient + jwtInterceptor
+    ├── app.routes.ts                          # Mapa completo de rutas con carga diferida (loadComponent), títulos en español, guards y redirecciones por rol
     ├── app.ts / app.html / app.css            # Shell raíz persistente (<app-navbar /> según sesión/ruta, <router-outlet />, <app-toast /> y <app-ai-chat-widget />)
     ├── core/                                  # Lógica transversal, seguridad, contratos de datos y servicios singleton
     │   ├── guards/
@@ -83,6 +84,8 @@ src/
     │   │   ├── profile.service.ts             # CRUD de perfiles (/profiles/{role}/me), sincronización de caché de identidad vía tap(), skills, vistas públicas y verificación OTP
     │   │   ├── toast.service.ts               # Cola ordenada global de notificaciones toast (signal<ToastItem[]>, máx. 5) con salida animada (200 ms)
     │   │   └── validation.service.ts          # Solicitudes de verificación académica y validación de skills (/validations)
+    │   ├── strategies/
+    │   │   └── unext-title.strategy.ts        # UnextTitleStrategy + formatUnextTitle(): títulos `<Sección> | UNEXT` y fallback `UNEXT | Talento universitario`
     │   └── utils/                             # Funciones puras utilitarias y de seguridad
     │       ├── api-error.ts                   # readApiError(): normaliza errores HTTP (0, 401, 403, strings o JSON detail/message)
     │       ├── file-media.ts                  # Validación por magic bytes (detectFileSignature/assertFileMagicBytes), resizeImageFile() a .webp (fallback JPEG), readFileAsDataUrl(), processFeedMediaFileDetailed() y estimateDataUrlBytes()
@@ -242,6 +245,10 @@ UNEXT posee una identidad visual limpia estilo red profesional moderna (inspirad
 - **Layouts y Breakpoints Responsivos:**
   - Contenedor principal: `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8`.
   - Breakpoints estándar de Tailwind: `sm` (`640px`), `md` (`768px`), `lg` (`1024px`, usado para el grid de 3 columnas `lg:grid-cols-12` con `lg:col-span-3` + `lg:col-span-6` + `lg:col-span-3`), y `xl` (`1280px`, usado en `.job-split` `xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]` y `window.matchMedia('(min-width: 1280px)')` en `JobSearch`).
+
+### Identidad de Marca, Favicon y Títulos Dinámicos
+- **Favicon e Isotipo Oficial (`public/`):** `public/favicon.svg` se enlaza desde `src/index.html` mediante `<link rel="icon" type="image/svg+xml" href="favicon.svg" />` (sin `favicon.ico`). El isotipo oficial `public/unext-isotipo.svg` reemplaza los antiguos cuadros de letra `"U"` en `Navbar` (`navbar.html`), `Login` (`login.html`) y `Register` (`register.html`).
+- **Títulos de Pestaña (`UnextTitleStrategy`):** Registrada globalmente en `app.config.ts` mediante `{ provide: TitleStrategy, useClass: UnextTitleStrategy }`. Formatea todas las rutas definidas en `app.routes.ts` estrictamente con barra vertical simple (`<Nombre de sección> | UNEXT`, o `UNEXT | Talento universitario` cuando no hay título de ruta; sin guiones dobles, rayas largas ni emojis). Las vistas de detalle dinámico (`PublicPosProfile`, `PublicRecProfile`, `PublicInstProfile` y `JobSearch` al seleccionar vacante) inyectan `Title` de `@angular/platform-browser` junto con `formatUnextTitle()` para actualizar la pestaña con el nombre del perfil o vacante.
 
 ---
 

@@ -1,4 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { formatUnextTitle } from '../../core/strategies/unext-title.strategy';
 import { readApiError } from '../../core/utils/api-error';
 import { AuthService } from '../../core/services/auth.service';
 import { formatPosted, formatSalaryRange, initials } from '../../core/utils/format';
@@ -21,6 +23,7 @@ import { JobService } from '../../core/services/job.service';
 export class JobSearch {
   private readonly jobsApi = inject(JobService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly title = inject(Title);
   readonly auth = inject(AuthService);
 
   readonly pageSize = 10;
@@ -95,6 +98,7 @@ export class JobSearch {
     this.mode.set('search');
     this.loading.set(true);
     this.error.set('');
+    this.title.setTitle(formatUnextTitle('Buscar trabajo'));
     this.jobsApi.search(this.keyword(), this.modality(), this.experience()).subscribe({
       next: (jobs) => this.showJobs(jobs),
       error: (error: unknown) => {
@@ -112,6 +116,7 @@ export class JobSearch {
     this.mode.set('recommended');
     this.loading.set(true);
     this.error.set('');
+    this.title.setTitle(formatUnextTitle('Buscar trabajo'));
     this.jobsApi.recommendations().subscribe({
       next: (jobs) => this.showJobs(jobs),
       error: (error: unknown) => {
@@ -138,10 +143,12 @@ export class JobSearch {
   select(job: JobOffer): void {
     this.selectedId.set(job.id);
     this.applyMessage.set('');
+    this.title.setTitle(formatUnextTitle(job.title || 'Buscar trabajo'));
   }
 
   closeDetail(): void {
     this.selectedId.set(null);
+    this.title.setTitle(formatUnextTitle('Buscar trabajo'));
   }
 
   apply(job: JobOffer): void {

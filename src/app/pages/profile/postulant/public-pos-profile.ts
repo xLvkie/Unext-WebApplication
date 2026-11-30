@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
 import { AlertModal } from '../../../shared/components/alert-modal/alert-modal';
 import { Breadcrumbs, BreadcrumbItem } from '../../../shared/components/breadcrumbs/breadcrumbs';
 import { UserAvatar } from '../../../shared/components/user-avatar/user-avatar';
@@ -25,6 +25,7 @@ import {
 } from '../../../core/utils/format';
 import { isVideoUrl } from '../../../core/utils/file-media';
 import { isSafeDownloadUrl, safePdfResourceUrl } from '../../../core/utils/safe-url';
+import { formatUnextTitle } from '../../../core/strategies/unext-title.strategy';
 
 @Component({
   selector: 'app-public-pos-profile',
@@ -40,6 +41,7 @@ export class PublicPosProfile implements OnInit {
   private connectionService = inject(ConnectionService);
   private authService = inject(AuthService);
   private sanitizer = inject(DomSanitizer);
+  private title = inject(Title);
   private destroyRef = inject(DestroyRef);
   private toastService = inject(ToastService);
   readonly directoryService = inject(DirectoryService);
@@ -177,6 +179,8 @@ export class PublicPosProfile implements OnInit {
           }
           this.profile.set(data);
           this.isLoading.set(false);
+          const name = `${data.firstName || ''} ${data.lastName || ''}`.trim();
+          this.title.setTitle(formatUnextTitle(name || 'Perfil profesional'));
           this.loadAuxiliaryData(data.userId);
         },
         error: (err) => {
@@ -200,6 +204,7 @@ export class PublicPosProfile implements OnInit {
             skills: []
           });
           this.isLoading.set(false);
+          this.title.setTitle(formatUnextTitle(r.companyName || 'Perfil de empresa'));
           this.loadAuxiliaryData(r.userId);
         },
         error: () => this.isLoading.set(false)
@@ -220,6 +225,7 @@ export class PublicPosProfile implements OnInit {
             skills: []
           });
           this.isLoading.set(false);
+          this.title.setTitle(formatUnextTitle(i.name || 'Perfil institucional'));
           this.loadAuxiliaryData(i.userId);
         },
         error: () => this.isLoading.set(false)
