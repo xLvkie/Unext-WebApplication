@@ -1,10 +1,3 @@
-<!-- NAVBAR SUPERIOR REUTILIZABLE -->
-<app-navbar
-  [userName]="fullName()"
-  [userSubtitle]="profile().headline || 'Ver perfil'"
-  [userAvatarUrl]="profile().avatarUrl || null"
-/>
-
 <!-- Inputs ocultos para archivos -->
 <input #avatarInput type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="onAvatarSelected($event)" />
 <input #cvInput type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" (change)="onCvSelected($event)" />
@@ -18,7 +11,7 @@
       <div class="lg:col-span-9 space-y-4">
 
         <!-- CARD 1: CABECERA DEL PERFIL -->
-        <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden relative">
+        <section class="unext-card overflow-hidden relative">
           
           <div class="h-44 sm:h-52 relative overflow-hidden bg-gradient-to-r from-[#0A192F] via-[#112240] to-[#1E3BB8]">
             @if (profile().bannerUrl) {
@@ -50,8 +43,10 @@
                 <div class="relative group">
                   <div class="w-32 h-32 sm:w-36 sm:h-36 min-w-[128px] max-w-[144px] rounded-full bg-white p-1.5 shadow-md">
                     <div class="w-full h-full rounded-full bg-gradient-to-br from-[#274DEA] to-[#1E3BB8] text-white font-extrabold text-4xl flex items-center justify-center relative overflow-hidden border-4 border-[#059669]">
-                      @if (profile().avatarUrl) {
-                        <img [src]="profile().avatarUrl" alt="Foto de perfil" class="w-full h-full object-cover block" />
+                      @if (effectiveAvatarUrl()) {
+                        <img [src]="effectiveAvatarUrl()" alt="Foto de perfil" class="w-full h-full object-cover block" />
+                      } @else if (isLoading()) {
+                        <div class="w-full h-full bg-gray-200 animate-pulse"></div>
                       } @else {
                         <span>{{ initials() }}</span>
                       }
@@ -80,11 +75,12 @@
                       }
                     </div>
 
-                    <div class="px-3 py-1.5 rounded-full bg-[#ECFDF5] border border-[#059669]/30 flex items-center gap-1.5 shadow-2xs">
-                      <span class="text-[11px] font-bold text-[#059669]">
-                        ✓ {{ profile().hasUniversityBase ? 'Estudiante Verificado' : 'Egresado Verificado' }}
-                      </span>
-                    </div>
+                    <span class="badge-verified py-1.5 px-3 shadow-2xs">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>{{ profile().hasUniversityBase ? 'Estudiante Verificado' : 'Egresado Verificado' }}</span>
+                    </span>
                   </div>
                 }
               </div>
@@ -92,10 +88,16 @@
               <button
                 type="button"
                 (click)="openEditModal()"
-                class="p-2.5 rounded-full text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition"
-                title="Editar presentación"
+                class="group relative p-2.5 rounded-full text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition"
+                aria-label="Editar presentación"
               >
-                ✎
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+                <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 bottom-full mb-1.5 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+                  Editar presentación
+                </span>
               </button>
             </div>
 
@@ -105,8 +107,11 @@
                   <h1 class="text-2xl font-bold text-gray-900">{{ fullName() }}</h1>
 
                   @if (profile().isInstitutionVerified) {
-                    <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold border border-[#059669] text-[#059669] bg-[#ECFDF5]">
-                      ✓ Acreditado por {{ profile().institutionName }}
+                    <span class="badge-verified border border-[#059669]">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Acreditado por {{ profile().institutionName }}</span>
                     </span>
                   } @else if (hasPendingAcademicRequest()) {
                     <button
@@ -114,7 +119,11 @@
                       (click)="openAcademicVerificationModal()"
                       class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold border border-[#F59E0B] text-[#B45309] bg-[#FEF3C7]"
                     >
-                      ⏳ Verificación en revisión por {{ profile().institutionName || 'tu institución' }}
+                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 6v6l4 2" />
+                      </svg>
+                      <span>Verificación en revisión por {{ profile().institutionName || 'tu institución' }}</span>
                     </button>
                   } @else {
                     <button
@@ -122,7 +131,11 @@
                       (click)="openAcademicVerificationModal()"
                       class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold border border-dashed border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 transition"
                     >
-                      <span>🎓 Solicitar verificación académica (Estudiante o Egresado)</span>
+                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                        <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                      </svg>
+                      <span>Solicitar verificación académica (Estudiante o Egresado)</span>
                     </button>
                   }
                 </div>
@@ -184,7 +197,7 @@
         </section>
 
         <!-- CARD 2: ACERCA DE + PRINCIPALES APTITUDES -->
-        <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-5">
+        <section class="unext-card p-6 space-y-5">
           <div class="flex items-center justify-between">
             <h2 class="text-[18px] font-bold text-gray-900">Acerca de</h2>
             <button type="button" (click)="openEditModal()" class="text-xs font-bold text-[#274DEA] hover:underline">
@@ -199,7 +212,9 @@
           <div class="p-4 rounded-xl border border-gray-200 bg-[#F8FAFC]/60 flex items-start justify-between gap-4">
             <div class="flex items-start gap-3">
               <div class="w-9 h-9 rounded-lg bg-[#274DEA]/10 text-[#274DEA] flex items-center justify-center shrink-0 mt-0.5">
-                💎
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
               </div>
               <div>
                 <h3 class="text-[14px] font-bold text-gray-900">Principales aptitudes (Máx. 3)</h3>
@@ -211,7 +226,7 @@
                   </p>
                 } @else {
                   <p class="text-[12px] text-[#6B7280] mt-0.5">
-                    Marca con una estrella (★) hasta 3 habilidades para destacarlas aquí.
+                    Destaca hasta 3 habilidades con el ícono de estrella en la tarjeta inferior.
                   </p>
                 }
               </div>
@@ -250,7 +265,7 @@
         <!-- ================================================================= -->
         <!-- CARD 5 PRINCIPAL: PUBLICACIONES DEL POSTULANTE (IMPORTANTES vs NORMALES) -->
         <!-- ================================================================= -->
-        <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-5">
+        <section class="unext-card p-6 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
             <div>
               <h2 class="text-[18px] font-bold text-gray-900">
@@ -261,25 +276,32 @@
               </p>
             </div>
 
-            <a
-              routerLink="/feed"
-              class="px-4 py-1.5 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
+            <button
+              type="button"
+              (click)="openCreatePostModal()"
+              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
             >
-              + Crear publicación en el Feed
-            </a>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span>Crear publicación</span>
+            </button>
           </div>
 
-          <div class="flex items-center gap-2 flex-wrap">
+          <div class="unext-tabs flex-wrap">
             <button
               type="button"
               (click)="postsTab.set('IMPORTANT')"
               [ngClass]="postsTab() === 'IMPORTANT'
-                ? 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/50 font-extrabold shadow-2xs'
-                : 'bg-[#F8FAFC] text-gray-600 border-gray-200 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-2 rounded-xl border text-xs flex items-center gap-2 transition"
+                ? 'bg-[#FEF3C7] text-[#B45309] font-extrabold shadow-2xs'
+                : 'text-gray-600 hover:text-gray-900 font-semibold'"
+              class="px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition"
             >
-              <span>📌 Publicaciones Importantes</span>
-              <span class="px-2 py-0.5 rounded-full bg-white text-[11px] font-extrabold">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+              </svg>
+              <span>Publicaciones Importantes</span>
+              <span class="px-2 py-0.5 rounded-full bg-white text-[#B45309] text-[11px] font-extrabold">
                 {{ importantPosts().length }} / {{ MAX_IMPORTANT_POSTS }}
               </span>
             </button>
@@ -288,11 +310,14 @@
               type="button"
               (click)="postsTab.set('NORMAL')"
               [ngClass]="postsTab() === 'NORMAL'
-                ? 'bg-[#274DEA] text-white border-[#274DEA] font-extrabold shadow-2xs'
-                : 'bg-[#F8FAFC] text-gray-600 border-gray-200 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-2 rounded-xl border text-xs flex items-center gap-2 transition"
+                ? 'bg-[#274DEA] text-white font-extrabold shadow-2xs'
+                : 'text-gray-600 hover:text-gray-900 font-semibold'"
+              class="px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition"
             >
-              <span>🕒 Publicaciones Normales (Temporales)</span>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span>Publicaciones Recientes (Temporales)</span>
               <span
                 [ngClass]="postsTab() === 'NORMAL' ? 'bg-white/20 text-white' : 'bg-white text-gray-700'"
                 class="px-2 py-0.5 rounded-full text-[11px] font-extrabold"
@@ -305,31 +330,24 @@
           @if (postsTab() === 'IMPORTANT') {
             <div class="space-y-3">
               @for (post of importantPosts(); track post.id) {
-                <article class="p-4 rounded-2xl border border-[#F59E0B]/40 bg-[#FEF3C7]/15 space-y-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <span class="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[11px] font-bold">
-                        📌 Publicación Importante · Permanente
+                <article class="animate-card-enter p-4 rounded-2xl border border-[#F59E0B]/40 bg-[#FEF3C7]/15 space-y-3">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="badge-important">
+                        <svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                        </svg>
+                        <span>Publicación Importante · Permanente</span>
                       </span>
                       <span class="text-xs text-[#6B7280]">· {{ formatPostDate(post.createdAt) }}</span>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        (click)="handleToggleImportantPost(post)"
-                        class="px-3 py-1 rounded-lg bg-white border border-gray-300 hover:border-[#B45309] text-[#B45309] text-xs font-bold transition"
-                      >
-                        Quitar de importantes
-                      </button>
-                      <button
-                        type="button"
-                        (click)="handleDeletePost(post.id)"
-                        class="p-1.5 rounded-lg text-gray-400 hover:text-[#EF4444] text-xs"
-                      >
-                        🗑
-                      </button>
-                    </div>
+                    <app-kebab-menu
+                      [items]="postKebabItems(post)"
+                      ariaLabel="Opciones de publicación"
+                      tooltip="Opciones"
+                      (selected)="handlePostKebabAction($event, post)"
+                    />
                   </div>
 
                   <p class="text-[13px] text-gray-800 leading-relaxed whitespace-pre-line">{{ post.content }}</p>
@@ -349,16 +367,26 @@
                   }
 
                   <div class="pt-2 border-t border-gray-200/70 flex items-center gap-4 text-xs text-[#6B7280]">
-                    <span>👍 {{ post.likesCount }} me gusta</span>
-                    <span>💬 {{ post.commentsCount }} comentarios</span>
+                    <span>{{ post.likesCount }} me gusta</span>
+                    <span>{{ post.commentsCount }} comentarios</span>
                   </div>
                 </article>
               } @empty {
-                <div class="p-8 rounded-2xl border border-dashed border-gray-200 bg-[#F8FAFC] text-center space-y-1.5">
+                <div class="p-8 rounded-2xl border border-dashed border-gray-200 bg-[#F8FAFC] text-center space-y-2.5">
                   <p class="text-sm font-bold text-gray-800">No tienes publicaciones importantes fijadas</p>
                   <p class="text-xs text-[#6B7280] max-w-md mx-auto">
-                    Destaca hasta {{ MAX_IMPORTANT_POSTS }} publicaciones desde tu muro o desde la pestaña de publicaciones normales para que nunca caduquen.
+                    Destaca hasta {{ MAX_IMPORTANT_POSTS }} publicaciones permanentes desde aquí o desde tus publicaciones recientes para que nunca caduquen.
                   </p>
+                  <button
+                    type="button"
+                    (click)="openCreatePostModal()"
+                    class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Crear primera publicación</span>
+                  </button>
                 </div>
               }
             </div>
@@ -367,31 +395,24 @@
           @if (postsTab() === 'NORMAL') {
             <div class="space-y-3">
               @for (post of normalPosts(); track post.id) {
-                <article class="p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC]/70 space-y-3">
+                <article class="animate-card-enter p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC]/70 space-y-3">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <div class="flex items-center gap-2">
-                      <span class="px-2.5 py-0.5 rounded-full bg-gray-200/80 text-gray-700 text-[11px] font-bold">
-                        ⏳ {{ formatExpirationRemaining(post.expiresAt) }}
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gray-200/80 text-gray-700 text-[11px] font-bold">
+                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>{{ formatExpirationRemaining(post.expiresAt) }}</span>
                       </span>
                       <span class="text-xs text-[#6B7280]">· Publicada el {{ formatPostDate(post.createdAt) }}</span>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        (click)="handleToggleImportantPost(post)"
-                        class="px-3 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#B45309] text-xs font-bold transition"
-                      >
-                        📌 Destacar en Importantes
-                      </button>
-                      <button
-                        type="button"
-                        (click)="handleDeletePost(post.id)"
-                        class="p-1.5 rounded-lg text-gray-400 hover:text-[#EF4444] text-xs"
-                      >
-                        🗑
-                      </button>
-                    </div>
+                    <app-kebab-menu
+                      [items]="postKebabItems(post)"
+                      ariaLabel="Opciones de publicación"
+                      tooltip="Opciones"
+                      (selected)="handlePostKebabAction($event, post)"
+                    />
                   </div>
 
                   <p class="text-[13px] text-gray-800 leading-relaxed whitespace-pre-line">{{ post.content }}</p>
@@ -411,13 +432,23 @@
                   }
 
                   <div class="pt-2 border-t border-gray-200/70 flex items-center gap-4 text-xs text-[#6B7280]">
-                    <span>👍 {{ post.likesCount }} me gusta</span>
-                    <span>💬 {{ post.commentsCount }} comentarios</span>
+                    <span>{{ post.likesCount }} me gusta</span>
+                    <span>{{ post.commentsCount }} comentarios</span>
                   </div>
                 </article>
               } @empty {
-                <div class="p-8 rounded-2xl border border-dashed border-gray-200 bg-[#F8FAFC] text-center">
+                <div class="p-8 rounded-2xl border border-dashed border-gray-200 bg-[#F8FAFC] text-center space-y-2.5">
                   <p class="text-sm font-bold text-gray-800">No tienes publicaciones temporales activas</p>
+                  <button
+                    type="button"
+                    (click)="openCreatePostModal()"
+                    class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#274DEA] hover:bg-[#1E3BB8] text-white text-xs font-bold transition"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Crear publicación</span>
+                  </button>
                 </div>
               }
             </div>
@@ -428,31 +459,42 @@
 
       <!-- COLUMNA LATERAL DERECHA: COMUNIDAD EN LA RED (6 USUARIOS DIARIOS) -->
       <aside class="lg:col-span-3 space-y-4">
-        <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5">
+        <div class="unext-card p-5">
           <h3 class="text-[15px] font-bold text-gray-900">Comunidad en la red</h3>
           <p class="text-[12px] text-[#6B7280]">Sugerencias que se renuevan cada día</p>
 
           <div class="mt-4 space-y-4">
-            @for (peer of suggestedPeers(); track peer.userId) {
-              <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
-                <div class="w-10 h-10 min-w-[40px] max-w-[40px] rounded-full bg-[#274DEA]/10 text-[#274DEA] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
-                  @if (peer.avatarUrl) {
-                    <img [src]="peer.avatarUrl" [alt]="peer.name" class="w-10 h-10 object-cover block" />
-                  } @else {
-                    <span>{{ (peer.name || 'U').charAt(0).toUpperCase() }}</span>
-                  }
+            @if (directoryService.isLoading() && suggestedPeers().length === 0) {
+              @for (sk of [1, 2, 3]; track sk) {
+                <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0 animate-pulse">
+                  <div class="w-10 h-10 rounded-full bg-gray-200 shrink-0"></div>
+                  <div class="flex-1 space-y-2">
+                    <div class="h-3.5 w-28 rounded bg-gray-200"></div>
+                    <div class="h-2.5 w-36 rounded bg-gray-100"></div>
+                  </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
-                  <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
-                  <a
-                    routerLink="/directory"
-                    class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full border border-gray-400 text-gray-700 hover:bg-gray-100 text-[11px] font-semibold transition"
-                  >
-                    <span>Ver en Mi Red</span>
-                  </a>
+              }
+            } @else {
+              @for (peer of suggestedPeers(); track peer.userId) {
+                <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
+                  <app-user-avatar
+                    [src]="peer.avatarUrl"
+                    [name]="peer.name || 'Usuario'"
+                    size="sm"
+                    [loading]="directoryService.isLoading()"
+                  />
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
+                    <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
+                    <a
+                      routerLink="/directory"
+                      class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full border border-gray-400 text-gray-700 hover:bg-gray-100 text-[11px] font-semibold transition"
+                    >
+                      <span>Ver en Mi Red</span>
+                    </a>
+                  </div>
                 </div>
-              </div>
+              }
             }
           </div>
         </div>
@@ -476,14 +518,23 @@
 
 <!-- MODAL DE VERIFICACIÓN ACADÉMICA -->
 @if (isAcademicModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 my-8 animate-fade-in space-y-5">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 my-8 animate-modal-panel space-y-5">
       <div class="flex items-center justify-between border-b border-gray-100 pb-3">
         <div>
           <h3 class="text-[19px] font-bold text-gray-900">Solicitud de Verificación Académica</h3>
           <p class="text-[12px] text-[#6B7280]">Vincula tu perfil con una institución oficial registrada en Unext.</p>
         </div>
-        <button type="button" (click)="isAcademicModalOpen.set(false)" class="text-gray-500 hover:text-gray-900">✕</button>
+        <button
+          type="button"
+          (click)="isAcademicModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       @if (academicError()) {
@@ -501,7 +552,13 @@
             : 'border-gray-200 hover:bg-gray-50'"
           class="p-3.5 rounded-xl border text-left transition"
         >
-          <p class="text-[13px] font-bold text-gray-900">🎓 Soy estudiante actual</p>
+          <p class="inline-flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
+            <svg class="w-4 h-4 text-[#274DEA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
+            <span>Soy estudiante actual</span>
+          </p>
           <p class="text-[11px] text-[#6B7280] mt-0.5">Con correo institucional, código, carrera y ciclo.</p>
         </button>
 
@@ -513,7 +570,13 @@
             : 'border-gray-200 hover:bg-gray-50'"
           class="p-3.5 rounded-xl border text-left transition"
         >
-          <p class="text-[13px] font-bold text-gray-900">📜 Ya culminé / Egresado</p>
+          <p class="inline-flex items-center gap-1.5 text-[13px] font-bold text-gray-900">
+            <svg class="w-4 h-4 text-[#059669]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <path d="M14 2v6h6M16 13H8M16 17H8" />
+            </svg>
+            <span>Ya culminé / Egresado</span>
+          </p>
           <p class="text-[11px] text-[#6B7280] mt-0.5">Adjuntando diploma, bachiller o constancia.</p>
         </button>
       </div>
@@ -606,11 +669,20 @@
 
 <!-- MODAL PARA VALIDAR UNA HABILIDAD TÉCNICA CON LA INSTITUCIÓN -->
 @if (isValidateSkillModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4 animate-fade-in">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4 animate-modal-panel">
       <div class="flex items-center justify-between">
         <h3 class="text-[18px] font-bold text-gray-900">Validar habilidad con {{ profile().institutionName }}</h3>
-        <button type="button" (click)="isValidateSkillModalOpen.set(false)" class="text-gray-500 hover:text-gray-900">✕</button>
+        <button
+          type="button"
+          (click)="isValidateSkillModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       @if (skillValidationError()) {
@@ -642,9 +714,15 @@
         </div>
       </div>
 
-      <!-- Aviso limpio para el usuario final (sin términos técnicos de backend) -->
-      <div class="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#059669]/25 text-[12px] text-gray-700 leading-relaxed">
-        🔔 <strong>Evaluación Académica:</strong> El sistema enviará tu evidencia al área académica de <strong>{{ profile().institutionName || 'tu institución' }}</strong> y te notificaremos apenas se otorgue el sello de certificación.
+      <!-- Aviso limpio para el usuario final -->
+      <div class="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#059669]/25 text-[12px] text-gray-700 leading-relaxed flex items-start gap-2.5">
+        <svg class="w-4 h-4 text-[#059669] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+        <p>
+          <strong>Evaluación Académica:</strong> El sistema enviará tu evidencia al área académica de <strong>{{ profile().institutionName || 'tu institución' }}</strong> y te notificaremos apenas se otorgue el sello de certificación.
+        </p>
       </div>
 
       <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
@@ -661,11 +739,20 @@
 
 <!-- MODAL DE PERSONALIZAR BANNER -->
 @if (isBannerModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4 animate-modal-panel">
       <div class="flex items-center justify-between">
         <h3 class="text-[18px] font-bold text-gray-900">Personalizar portada (Banner)</h3>
-        <button type="button" (click)="isBannerModalOpen.set(false)" class="text-gray-500 hover:text-gray-900">✕</button>
+        <button
+          type="button"
+          (click)="isBannerModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <div class="p-3.5 rounded-xl bg-[#274DEA]/5 border border-[#274DEA]/20 text-[12px] text-gray-700 space-y-1">
@@ -703,14 +790,23 @@
 
 <!-- MODAL PRINCIPAL: EDITAR PRESENTACIÓN -->
 @if (isEditModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-fade-in">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-gray-200 overflow-hidden my-8 animate-modal-panel">
       <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <h2 class="text-[20px] font-bold text-gray-900">
           {{ isFirstTimeOnboarding() ? 'Completa tu presentación' : 'Editar presentación' }}
         </h2>
         @if (!isFirstTimeOnboarding()) {
-          <button type="button" (click)="closeEditModal()" class="p-2 rounded-full text-gray-500 hover:bg-gray-100">✕</button>
+          <button
+            type="button"
+            (click)="closeEditModal()"
+            class="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition"
+            aria-label="Cerrar modal"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         }
       </div>
 
@@ -746,6 +842,14 @@
             <span class="text-[11px] text-[#6B7280]">{{ (form.bio || '').length }} / {{ MAX_BIO }}</span>
           </div>
           <textarea name="bio" [(ngModel)]="form.bio" [maxlength]="MAX_BIO" rows="3" class="w-full px-3.5 py-2 border border-gray-400 rounded-lg text-[14px] resize-none"></textarea>
+          <div class="mt-2">
+            <app-bio-optimizer-button
+              [currentText]="form.bio"
+              [maxLength]="MAX_BIO"
+              buttonLabel="Optimizar biografía con IA"
+              (optimizedApplied)="form.bio = $event"
+            />
+          </div>
         </div>
 
         <div class="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
@@ -763,11 +867,20 @@
 
 <!-- MODAL AÑADIR HABILIDAD -->
 @if (isSkillModalOpen()) {
-  <div class="fixed inset-0 z-50 bg-gray-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 animate-fade-in">
+  <div class="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-[2px] flex items-center justify-center p-4 animate-modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 animate-modal-panel">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-[18px] font-bold text-gray-900">Añadir aptitud o habilidad</h3>
-        <button type="button" (click)="isSkillModalOpen.set(false)" class="text-gray-500 hover:text-gray-900">✕</button>
+        <button
+          type="button"
+          (click)="isSkillModalOpen.set(false)"
+          class="p-2 rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition"
+          aria-label="Cerrar modal"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <form (ngSubmit)="handleAddSkill()" class="space-y-4">
@@ -819,5 +932,16 @@
   </div>
 }
 
-<!-- COMPONENTE UNIVERSAL: TOAST NOTIFICATION -->
-<app-toast [toast]="toast()" (dismiss)="toast.set(null)" />
+<app-create-post-modal
+  [isOpen]="isPostModalOpen()"
+  userRole="POSTULANT"
+  [authorName]="fullName()"
+  [authorHeadline]="profile().headline || profile().career || ''"
+  [authorAvatarUrl]="effectiveAvatarUrl()"
+  [importantPostsCount]="importantPosts().length"
+  [maxImportantPosts]="MAX_IMPORTANT_POSTS"
+  [editingPost]="editingPost()"
+  (closed)="closePostModal()"
+  (postCreated)="onPostCreated($event)"
+  (postUpdated)="onPostUpdated($event)"
+/>

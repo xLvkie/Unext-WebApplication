@@ -1,7 +1,6 @@
-<app-navbar />
-
 <main class="min-h-screen bg-[#F4F2EE]/60 pb-16">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4">
+    <app-breadcrumbs [items]="breadcrumbs" />
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
@@ -9,7 +8,7 @@
       <!-- COLUMNA IZQUIERDA (lg:col-span-3): GESTIÓN Y ACCESOS POR ROL      -->
       <!-- ================================================================= -->
       <aside class="lg:col-span-3 space-y-4">
-        <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5">
+        <div class="unext-card p-5">
           <h1 class="text-[17px] font-bold text-gray-900">
             Gestiona tus notificaciones
           </h1>
@@ -33,15 +32,18 @@
             <button
               type="button"
               (click)="handleMarkAllAsRead()"
-              class="mt-4 w-full py-2 px-3 rounded-xl border border-[#274DEA]/30 text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition"
+              class="mt-4 w-full py-2 px-3 rounded-xl border border-[#274DEA]/30 text-[#274DEA] hover:bg-[#274DEA]/5 text-xs font-bold transition flex items-center justify-center gap-1.5"
             >
-              ✓ Marcar todas como leídas
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 13l4 4L19 7" />
+              </svg>
+              <span>Marcar todas como leídas</span>
             </button>
           }
         </div>
 
         <!-- Accesos directos dinámicos según POSTULANT, RECRUITER o INSTITUTION -->
-        <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5 space-y-2">
+        <div class="unext-card p-5 space-y-2">
           <h2 class="text-[13px] font-bold text-gray-900 mb-1">Accesos directos</h2>
           @for (link of quickLinks(); track link.label; let first = $first) {
             <a
@@ -51,7 +53,9 @@
               class="flex items-center justify-between text-[12px] font-semibold text-gray-700 hover:text-[#274DEA] py-1 transition"
             >
               <span>{{ link.label }}</span>
-              <span>→</span>
+              <svg class="w-4 h-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
             </a>
           }
         </div>
@@ -62,15 +66,15 @@
       <!-- ================================================================= -->
       <section class="lg:col-span-9 space-y-4">
 
-        <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-3.5 flex items-center justify-between flex-wrap gap-2">
-          <div class="flex items-center gap-2 flex-wrap">
+        <div class="unext-card p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button
               type="button"
               (click)="selectCategory('ALL')"
               [ngClass]="selectedCategory() === 'ALL'
                 ? 'bg-[#059669] text-white font-bold shadow-2xs'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-1.5 rounded-full text-xs transition"
+                : 'bg-gray-100/80 text-gray-700 hover:bg-gray-200/70 font-semibold'"
+              class="px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
             >
               Todas ({{ notificationService.notifications().length }})
             </button>
@@ -80,8 +84,8 @@
               (click)="selectCategory('UNREAD')"
               [ngClass]="selectedCategory() === 'UNREAD'
                 ? 'bg-[#059669] text-white font-bold shadow-2xs'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-1.5 rounded-full text-xs transition"
+                : 'bg-gray-100/80 text-gray-700 hover:bg-gray-200/70 font-semibold'"
+              class="px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
             >
               No leídas ({{ notificationService.unreadCount() }})
             </button>
@@ -91,8 +95,8 @@
               (click)="selectCategory('JOBS')"
               [ngClass]="selectedCategory() === 'JOBS'
                 ? 'bg-[#274DEA] text-white font-bold shadow-2xs'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-1.5 rounded-full text-xs transition"
+                : 'bg-gray-100/80 text-gray-700 hover:bg-gray-200/70 font-semibold'"
+              class="px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
             >
               {{ jobsFilterLabel() }}
             </button>
@@ -102,8 +106,8 @@
               (click)="selectCategory('ACADEMIC')"
               [ngClass]="selectedCategory() === 'ACADEMIC'
                 ? 'bg-[#274DEA] text-white font-bold shadow-2xs'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-1.5 rounded-full text-xs transition"
+                : 'bg-gray-100/80 text-gray-700 hover:bg-gray-200/70 font-semibold'"
+              class="px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
             >
               {{ academicFilterLabel() }}
             </button>
@@ -113,8 +117,8 @@
               (click)="selectCategory('FEED')"
               [ngClass]="selectedCategory() === 'FEED'
                 ? 'bg-[#274DEA] text-white font-bold shadow-2xs'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 font-semibold'"
-              class="px-4 py-1.5 rounded-full text-xs transition"
+                : 'bg-gray-100/80 text-gray-700 hover:bg-gray-200/70 font-semibold'"
+              class="px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition"
             >
               Publicaciones y Red
             </button>
@@ -123,19 +127,36 @@
           <button
             type="button"
             (click)="loadNotifications()"
-            class="p-2 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition"
-            title="Actualizar notificaciones"
+            class="group relative p-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 shrink-0 transition"
+            aria-label="Actualizar notificaciones"
           >
-            ↻
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+            <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 top-full mt-1.5 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+              Actualizar
+            </span>
           </button>
         </div>
 
         <!-- Listado de notificaciones -->
-        <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden divide-y divide-gray-100">
+        <div class="unext-card overflow-hidden divide-y divide-gray-100">
           @if (isLoading()) {
-            <div class="p-6 space-y-4">
+            <div class="divide-y divide-gray-100">
               @for (skeleton of [1, 2, 3, 4]; track skeleton) {
-                <div class="h-16 rounded-xl bg-slate-100 animate-pulse"></div>
+                <div class="p-4 sm:p-5 flex items-start justify-between gap-4 animate-pulse">
+                  <div class="flex items-start gap-3.5 flex-1">
+                    <div class="mt-3 w-2.5 h-2.5 rounded-full bg-gray-200 shrink-0"></div>
+                    <div class="w-11 h-11 rounded-2xl bg-gray-200 shrink-0"></div>
+                    <div class="flex-1 space-y-2 pt-0.5">
+                      <div class="h-3.5 w-48 rounded bg-gray-200"></div>
+                      <div class="h-3 w-full max-w-md rounded bg-gray-100"></div>
+                      <div class="h-2.5 w-24 rounded bg-gray-100"></div>
+                    </div>
+                  </div>
+                  <div class="h-3 w-14 rounded bg-gray-100 shrink-0"></div>
+                </div>
               }
             </div>
           } @else {
@@ -193,8 +214,11 @@
                     </p>
 
                     <div class="mt-2 flex items-center gap-3">
-                      <span class="text-[11px] font-bold text-[#274DEA] hover:underline">
-                        Ir a la sección →
+                      <span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#274DEA] hover:underline">
+                        <span>Ir a la sección</span>
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5 12h14M13 5l7 7-7 7" />
+                        </svg>
                       </span>
                     </div>
                   </div>
@@ -210,19 +234,29 @@
                       <button
                         type="button"
                         (click)="handleMarkAsRead(item, $event)"
-                        class="p-1.5 rounded-lg text-[#274DEA] hover:bg-[#274DEA]/10 text-xs font-bold transition"
-                        title="Marcar como leída"
+                        class="group relative p-1.5 rounded-lg text-[#274DEA] hover:bg-[#274DEA]/10 transition"
+                        aria-label="Marcar como leída"
                       >
-                        ✓
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 bottom-full mb-1 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+                          Marcar leída
+                        </span>
                       </button>
                     }
                     <button
                       type="button"
                       (click)="handleDelete(item, $event)"
-                      class="p-1.5 rounded-lg text-gray-400 hover:text-[#EF4444] hover:bg-[#EF4444]/10 text-xs transition"
-                      title="Eliminar notificación"
+                      class="group relative p-1.5 rounded-lg text-gray-400 hover:text-[#EF4444] hover:bg-[#EF4444]/10 transition"
+                      aria-label="Eliminar notificación"
                     >
-                      ✕
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute right-0 bottom-full mb-1 z-50 px-2 py-1 rounded-md bg-gray-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-md">
+                        Eliminar
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -245,5 +279,3 @@
     </div>
   </div>
 </main>
-
-<app-toast [toast]="toast()" (dismiss)="toast.set(null)" />

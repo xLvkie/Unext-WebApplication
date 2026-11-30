@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { safePdfResourceUrl } from '../../../core/utils/safe-url';
 
 @Component({
   selector: 'app-profile-cv-card',
@@ -19,16 +20,14 @@ export class ProfileCvCard {
   removeClick = output<void>();
 
   isPdfCv = computed(() => {
-    const url = this.cvUrl() || '';
+    const url = (this.cvUrl() || '').trim();
     const name = (this.cvFileName() || '').toLowerCase();
-    return url.startsWith('data:application/pdf') || name.endsWith('.pdf');
+    return url.startsWith('data:application/pdf;base64,') || name.endsWith('.pdf');
   });
 
   cvSafePreviewUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.cvUrl();
     if (!url || !this.isPdfCv()) return null;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      `${url}#page=1&view=FitH&toolbar=0&navpanes=0&scrollbar=0`
-    );
+    return safePdfResourceUrl(url, this.sanitizer);
   });
 }

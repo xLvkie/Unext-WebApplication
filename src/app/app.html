@@ -1,1 +1,14 @@
+@if (showNavbar()) {
+  @defer (on immediate) {
+    <app-navbar />
+  } @placeholder {
+    <header class="unext-static-navbar sticky top-0 z-40 w-full h-16 bg-white/95 border-b border-gray-200/80 shadow-sm"></header>
+  }
+}
 <router-outlet />
+<app-toast />
+@if (showNavbar()) {
+  @defer (on immediate) {
+    <app-ai-chat-widget />
+  }
+}

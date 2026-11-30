@@ -1,13 +1,41 @@
-<!-- NAVBAR SUPERIOR AUTOMÁTICO -->
-<app-navbar />
-
 <main class="min-h-screen bg-[#F4F2EE]/60 pb-16">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-4">
+    <app-breadcrumbs [items]="breadcrumbs()" />
 
     @if (isLoading()) {
-      <div class="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-3">
-        <div class="w-20 h-20 rounded-2xl bg-slate-200 animate-pulse mx-auto"></div>
-        <div class="h-5 w-48 bg-slate-200 animate-pulse mx-auto rounded"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-9 space-y-4">
+          <div class="unext-card overflow-hidden animate-pulse">
+            <div class="h-44 sm:h-52 bg-gray-200"></div>
+            <div class="px-6 pb-6">
+              <div class="-mt-16 w-32 h-32 rounded-2xl bg-gray-200 border-4 border-white mb-4"></div>
+              <div class="h-6 w-56 rounded bg-gray-200 mb-2"></div>
+              <div class="h-4 w-80 rounded bg-gray-100 mb-4"></div>
+              <div class="flex gap-2">
+                <div class="h-9 w-36 rounded-full bg-gray-200"></div>
+                <div class="h-9 w-32 rounded-full bg-gray-100"></div>
+              </div>
+            </div>
+          </div>
+          <div class="unext-card p-6 space-y-3 animate-pulse">
+            <div class="h-5 w-40 rounded bg-gray-200"></div>
+            <div class="h-3.5 w-full rounded bg-gray-100"></div>
+          </div>
+        </div>
+        <aside class="lg:col-span-3">
+          <div class="unext-card p-5 space-y-4 animate-pulse">
+            <div class="h-4 w-36 rounded bg-gray-200"></div>
+            @for (sk of [1, 2, 3]; track sk) {
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gray-200"></div>
+                <div class="flex-1 space-y-1.5">
+                  <div class="h-3 w-28 rounded bg-gray-200"></div>
+                  <div class="h-2.5 w-20 rounded bg-gray-100"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </aside>
       </div>
     } @else {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -17,8 +45,8 @@
         <!-- ================================================================= -->
         <div class="lg:col-span-9 space-y-4">
 
-          <!-- CARD 1: CABECERA PÚBLICA DE LA EMPRESA (SIN BOTONES DE EDICIÓN) -->
-          <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs overflow-hidden relative">
+          <!-- CARD 1: CABECERA PÚBLICA DE LA EMPRESA -->
+          <section class="unext-card overflow-hidden relative">
             <div class="h-44 sm:h-52 relative overflow-hidden bg-gradient-to-r from-[#0A192F] via-[#1E3BB8] to-[#2E1065]">
               @if (profile().bannerUrl) {
                 <img [src]="profile().bannerUrl" alt="Portada" class="w-full h-full object-cover" />
@@ -49,11 +77,12 @@
                   </div>
 
                   <div class="flex items-center gap-2 pb-2">
-                    <div class="px-3.5 py-1.5 rounded-full bg-[#ECFDF5] border border-[#059669]/30 flex items-center gap-1.5 shadow-2xs">
-                      <span class="text-[11px] font-bold text-[#059669]">
-                        ✓ Organización Verificada · RUC {{ profile().ruc }}
-                      </span>
-                    </div>
+                    <span class="badge-verified py-1.5 px-3.5 shadow-2xs">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Organización Verificada · RUC {{ profile().ruc }}</span>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -73,10 +102,13 @@
 
                   <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-[#6B7280]">
                     <span>Perú · RUC: <strong class="text-gray-800 font-mono">{{ profile().ruc }}</strong></span>
-                    @if (profile().websiteUrl) {
+                    @if (safeWebsiteUrl()) {
                       <span>·</span>
-                      <a [href]="profile().websiteUrl!" target="_blank" rel="noopener" class="text-[#274DEA] font-semibold hover:underline">
-                        Visitar sitio web oficial ↗
+                      <a [href]="safeWebsiteUrl()!" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[#274DEA] font-semibold hover:underline">
+                        <span>Visitar sitio web oficial</span>
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M7 17L17 7M7 7h10v10" />
+                        </svg>
                       </a>
                     }
                   </div>
@@ -108,14 +140,21 @@
                       type="button"
                       [disabled]="isActionLoading()"
                       (click)="handleCancelOrRemoveConnection()"
-                      class="px-5 py-2 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#B45309] font-bold text-[14px] transition"
+                      class="px-5 py-2 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#B45309] font-bold text-[14px] inline-flex items-center gap-1.5 transition"
                     >
-                      <span>⏳ Solicitud enviada (Cancelar)</span>
+                      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 6v6l4 2" />
+                      </svg>
+                      <span>Solicitud enviada (Cancelar)</span>
                     </button>
                   }
                   @case ('CONNECTED') {
-                    <span class="px-4 py-2 rounded-full bg-[#ECFDF5] border border-[#059669]/30 text-[#059669] font-bold text-[14px]">
-                      ✓ Conectado con esta empresa
+                    <span class="px-4 py-2 rounded-full bg-[#ECFDF5] border border-[#059669]/30 text-[#059669] font-bold text-[14px] inline-flex items-center gap-1.5">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Conectado con esta empresa</span>
                     </span>
                   }
                 }
@@ -126,24 +165,34 @@
                   [ngClass]="isFollowing()
                     ? 'bg-[#274DEA]/10 text-[#274DEA] border-[#274DEA]/30'
                     : 'border-gray-400 text-gray-700 hover:bg-gray-100'"
-                  class="px-4 py-2 rounded-full border font-bold text-[14px] transition"
+                  class="px-4 py-2 rounded-full border font-bold text-[14px] inline-flex items-center gap-1.5 transition"
                 >
-                  {{ isFollowing() ? '✓ Siguiendo novedades' : '+ Seguir empresa' }}
+                  @if (isFollowing()) {
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Siguiendo novedades</span>
+                  } @else {
+                    <span>+ Seguir empresa</span>
+                  }
                 </button>
 
                 <a
                   [routerLink]="['/messages']"
                   [queryParams]="{ con: profile().userId }"
-                  class="px-5 py-2 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 font-bold text-[14px] transition"
+                  class="px-5 py-2 rounded-full border border-[#274DEA] text-[#274DEA] hover:bg-[#274DEA]/5 font-bold text-[14px] inline-flex items-center gap-1.5 transition"
                 >
-                  💬 Enviar mensaje
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>Enviar mensaje</span>
                 </a>
               </div>
             </div>
           </section>
 
           <!-- CARD 2: ACERCA DE LA ORGANIZACIÓN (SOLO LECTURA) -->
-          <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-4">
+          <section class="unext-card p-6 space-y-4">
             <h2 class="text-[18px] font-bold text-gray-900">Acerca de la organización</h2>
             <p class="text-[14px] text-gray-700 leading-relaxed whitespace-pre-line">
               {{ profile().description || 'Esta organización aún no ha añadido una descripción corporativa detallada.' }}
@@ -151,7 +200,7 @@
           </section>
 
           <!-- CARD 3: VACANTES Y OPORTUNIDADES PUBLICADAS (PARA POSTULAR / EXPLORAR) -->
-          <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-4">
+          <section class="unext-card p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-[18px] font-bold text-gray-900">
@@ -161,15 +210,18 @@
                   Convocatorias abiertas en {{ profile().companyName }}.
                 </p>
               </div>
-              <a routerLink="/jobs" class="text-xs font-bold text-[#274DEA] hover:underline">
-                Ver en el buscador de empleos →
+              <a routerLink="/jobs" class="inline-flex items-center gap-1 text-xs font-bold text-[#274DEA] hover:underline">
+                <span>Ver en el buscador de empleos</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14M13 5l7 7-7 7" />
+                </svg>
               </a>
             </div>
 
             @if (companyJobs().length > 0) {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 @for (job of companyJobs(); track job.id) {
-                  <div class="p-4 rounded-xl border border-gray-200 bg-[#F8FAFC] flex flex-col justify-between gap-2">
+                  <div class="animate-card-enter p-4 rounded-xl border border-gray-200 bg-[#F8FAFC] flex flex-col justify-between gap-2">
                     <div>
                       <div class="flex items-center justify-between gap-2">
                         <h3 class="text-[14px] font-bold text-gray-900 truncate">{{ job.title }}</h3>
@@ -187,8 +239,11 @@
                       } @else {
                         <span class="text-[#6B7280]">Salario a tratar</span>
                       }
-                      <a routerLink="/jobs" class="font-bold text-[#274DEA] hover:underline">
-                        Ver oferta →
+                      <a routerLink="/jobs" class="inline-flex items-center gap-1 font-bold text-[#274DEA] hover:underline">
+                        <span>Ver oferta</span>
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M5 12h14M13 5l7 7-7 7" />
+                        </svg>
                       </a>
                     </div>
                   </div>
@@ -204,7 +259,7 @@
           <!-- ================================================================= -->
           <!-- CARD 4: PUBLICACIONES DE LA EMPRESA (IMPORTANTES vs NORMALES)     -->
           <!-- ================================================================= -->
-          <section class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-6 space-y-5">
+          <section class="unext-card p-6 space-y-5">
             <div>
               <h2 class="text-[18px] font-bold text-gray-900">
                 Publicaciones de {{ profile().companyName }}
@@ -214,37 +269,46 @@
               </p>
             </div>
 
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="unext-tabs flex-wrap">
               <button
                 type="button"
                 (click)="postsTab.set('IMPORTANT')"
                 [ngClass]="postsTab() === 'IMPORTANT'
-                  ? 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/50 font-extrabold shadow-2xs'
-                  : 'bg-[#F8FAFC] text-gray-600 border-gray-200 hover:bg-gray-100 font-semibold'"
-                class="px-4 py-2 rounded-xl border text-xs flex items-center gap-2 transition"
+                  ? 'bg-[#FEF3C7] text-[#B45309] font-extrabold shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900 font-semibold'"
+                class="px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition"
               >
-                <span>📌 Publicaciones Importantes ({{ importantPosts().length }})</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                </svg>
+                <span>Publicaciones Importantes ({{ importantPosts().length }})</span>
               </button>
 
               <button
                 type="button"
                 (click)="postsTab.set('NORMAL')"
                 [ngClass]="postsTab() === 'NORMAL'
-                  ? 'bg-[#274DEA] text-white border-[#274DEA] font-extrabold shadow-2xs'
-                  : 'bg-[#F8FAFC] text-gray-600 border-gray-200 hover:bg-gray-100 font-semibold'"
-                class="px-4 py-2 rounded-xl border text-xs flex items-center gap-2 transition"
+                  ? 'bg-[#274DEA] text-white font-extrabold shadow-2xs'
+                  : 'text-gray-600 hover:text-gray-900 font-semibold'"
+                class="px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition"
               >
-                <span>🕒 Publicaciones Recientes ({{ normalPosts().length }})</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Publicaciones Recientes ({{ normalPosts().length }})</span>
               </button>
             </div>
 
             @if (postsTab() === 'IMPORTANT') {
               <div class="space-y-3">
                 @for (post of importantPosts(); track post.id) {
-                  <article class="p-4 rounded-2xl border border-[#F59E0B]/40 bg-[#FEF3C7]/15 space-y-3">
-                    <div class="flex items-center gap-2">
-                      <span class="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] text-[11px] font-bold">
-                        📌 Destacada por la empresa
+                  <article class="animate-card-enter p-4 rounded-2xl border border-[#F59E0B]/40 bg-[#FEF3C7]/15 space-y-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="badge-important">
+                        <svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                        </svg>
+                        <span>Destacada · Permanente</span>
                       </span>
                       <span class="text-xs text-[#6B7280]">· {{ formatPostDate(post.createdAt) }}</span>
                     </div>
@@ -263,8 +327,8 @@
                       </div>
                     }
                     <div class="pt-2 border-t border-gray-200/70 flex items-center gap-4 text-xs text-[#6B7280]">
-                      <span>👍 {{ post.likesCount }} me gusta</span>
-                      <span>💬 {{ post.commentsCount }} comentarios</span>
+                      <span>{{ post.likesCount }} me gusta</span>
+                      <span>{{ post.commentsCount }} comentarios</span>
                     </div>
                   </article>
                 } @empty {
@@ -279,10 +343,15 @@
               <div class="space-y-3">
                 @for (post of normalPosts(); track post.id) {
                   <article class="p-4 rounded-2xl border border-gray-200 bg-[#F8FAFC]/70 space-y-3">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                       <span class="text-xs text-[#6B7280]">Publicada el {{ formatPostDate(post.createdAt) }}</span>
                       <span>·</span>
-                      <span class="text-[11px] text-[#6B7280]">⏳ {{ formatExpirationRemaining(post.expiresAt) }}</span>
+                      <span class="inline-flex items-center gap-1 text-[11px] text-[#6B7280]">
+                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span>{{ formatExpirationRemaining(post.expiresAt) }}</span>
+                      </span>
                     </div>
                     <p class="text-[13px] text-gray-800 leading-relaxed whitespace-pre-line">{{ post.content }}</p>
                     @if (post.mediaUrls && post.mediaUrls.length > 0) {
@@ -299,8 +368,8 @@
                       </div>
                     }
                     <div class="pt-2 border-t border-gray-200/70 flex items-center gap-4 text-xs text-[#6B7280]">
-                      <span>👍 {{ post.likesCount }} me gusta</span>
-                      <span>💬 {{ post.commentsCount }} comentarios</span>
+                      <span>{{ post.likesCount }} me gusta</span>
+                      <span>{{ post.commentsCount }} comentarios</span>
                     </div>
                   </article>
                 } @empty {
@@ -316,24 +385,35 @@
 
         <!-- COLUMNA LATERAL DERECHA -->
         <aside class="lg:col-span-3">
-          <div class="bg-white rounded-2xl border border-gray-200/90 shadow-xs p-5">
+          <div class="unext-card p-5">
             <h3 class="text-[15px] font-bold text-gray-900">Otras organizaciones y talento</h3>
             <p class="text-[12px] text-[#6B7280]">Explora más perfiles en Unext</p>
             <div class="mt-4 space-y-4">
-              @for (peer of suggestedPeers(); track peer.userId) {
-                <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
-                  <div class="w-10 h-10 min-w-[40px] max-w-[40px] rounded-full bg-[#274DEA]/10 text-[#274DEA] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
-                    @if (peer.avatarUrl) {
-                      <img [src]="peer.avatarUrl" [alt]="peer.name" class="w-10 h-10 object-cover block" />
-                    } @else {
-                      <span>{{ (peer.name || 'U').charAt(0).toUpperCase() }}</span>
-                    }
+              @if (directoryService.isLoading() && suggestedPeers().length === 0) {
+                @for (sk of [1, 2, 3]; track sk) {
+                  <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0 animate-pulse">
+                    <div class="w-10 h-10 rounded-full bg-gray-200 shrink-0"></div>
+                    <div class="flex-1 space-y-2">
+                      <div class="h-3.5 w-28 rounded bg-gray-200"></div>
+                      <div class="h-2.5 w-36 rounded bg-gray-100"></div>
+                    </div>
                   </div>
-                  <div class="min-w-0 flex-1">
-                    <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
-                    <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
+                }
+              } @else {
+                @for (peer of suggestedPeers(); track peer.userId) {
+                  <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-none last:pb-0">
+                    <app-user-avatar
+                      [src]="peer.avatarUrl"
+                      [name]="peer.name || 'Usuario'"
+                      size="sm"
+                      [loading]="directoryService.isLoading()"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[13px] font-bold text-gray-900 truncate">{{ peer.name }}</p>
+                      <p class="text-[11px] text-[#6B7280] truncate">{{ peer.subtitle }}</p>
+                    </div>
                   </div>
-                </div>
+                }
               }
             </div>
           </div>
@@ -355,5 +435,3 @@
   (close)="isRestrictionModalOpen.set(false)"
   (confirm)="isRestrictionModalOpen.set(false); router.navigate(['/jobs'])"
 />
-
-<app-toast [toast]="toast()" (dismiss)="toast.set(null)" />

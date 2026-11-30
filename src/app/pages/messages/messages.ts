@@ -11,7 +11,7 @@ import { formatClock, formatDayLabel, initials, toDate } from '../../core/utils/
 import { contextLabel } from '../../core/utils/labels';
 import { ChatMessage, Contact, Conversation } from '../../core/models/chat.model';
 import { ChatService } from '../../core/services/chat.service';
-import { Navbar } from '../../shared/components/navbar/navbar';
+import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
 
 interface ChatRow {
   kind: 'day' | 'message';
@@ -24,7 +24,7 @@ interface ChatRow {
 @Component({
   selector: 'app-messages',
   standalone: true,
-  imports: [Navbar, RouterLink],
+  imports: [RouterLink, UserAvatar],
   templateUrl: './messages.html',
 })
 export class Messages {

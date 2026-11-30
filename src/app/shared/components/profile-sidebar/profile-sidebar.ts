@@ -5,11 +5,12 @@ import { Contact } from '../../../core/models/chat.model';
 import { FeedPostResponse } from '../../../core/models/feed.model';
 import { formatShortDate as formatShortDateUtil } from '../../../core/utils/format';
 import { isVideoUrl } from '../../../core/utils/file-media';
+import { UserAvatar } from '../user-avatar/user-avatar';
 
 @Component({
   selector: 'app-profile-sidebar',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, UserAvatar],
   templateUrl: './profile-sidebar.html'
 })
 export class ProfileSidebar {
@@ -17,8 +18,10 @@ export class ProfileSidebar {
   maxImportantPosts = input<number>(3);
   isOwnProfile = input<boolean>(true);
   suggestedPeers = input<Contact[]>([]);
+  peersLoading = input<boolean>(false);
 
   unpinPost = output<string>();
+  createPost = output<void>();
 
   isVideo(url: string): boolean {
     return isVideoUrl(url);

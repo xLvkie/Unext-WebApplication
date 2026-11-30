@@ -1,0 +1,257 @@
+@if (isOpen()) {
+  <div
+    class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-modal-backdrop"
+    (click)="handleClose()"
+  >
+    <div
+      class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 animate-modal-panel overflow-hidden"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- CABECERA -->
+      <header class="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          @if (authorAvatarUrl()) {
+            <img
+              [src]="authorAvatarUrl()"
+              [alt]="authorName()"
+              class="w-10 h-10 rounded-full object-cover border border-gray-200 shrink-0"
+            />
+          } @else {
+            <div class="w-10 h-10 rounded-full bg-[#274DEA]/15 text-[#274DEA] font-bold text-sm flex items-center justify-center shrink-0">
+              {{ authorInitials() }}
+            </div>
+          }
+          <div class="min-w-0">
+            <h3 class="text-[16px] font-bold text-gray-900 truncate">
+              {{ isEditMode() ? 'Editar publicación' : 'Crear publicación' }}
+            </h3>
+            <p class="text-[12px] text-[#6B7280] truncate">
+              {{ authorName() }}@if (authorHeadline()) { · {{ authorHeadline() }} }
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          (click)="handleClose()"
+          [disabled]="isSubmitting() || isProcessingMedia()"
+          title="Cerrar ventana"
+          aria-label="Cerrar ventana"
+          class="p-2 rounded-xl text-gray-400 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-40 transition shrink-0"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </header>
+
+      <!-- CUERPO DEL MODAL -->
+      <div class="px-6 py-4 overflow-y-auto space-y-4 flex-1">
+        <div class="space-y-1.5">
+          <textarea
+            name="modalPostContent"
+            [(ngModel)]="content"
+            rows="4"
+            maxlength="3000"
+            [placeholder]="rolePlaceholder()"
+            class="field min-h-[120px] resize-y text-[14px] leading-relaxed"
+          ></textarea>
+          <div class="flex items-center justify-between text-[11px] text-[#6B7280]">
+            <span>Se mostrará tanto en tu perfil como en el Feed de UNEXT.</span>
+            <span>{{ content.length }} / 3000</span>
+          </div>
+        </div>
+
+        <!-- INDICADOR DE PROGRESO / COMPRESIÓN -->
+        @if (isProcessingMedia()) {
+          <div class="p-3.5 rounded-xl bg-[#C3A7FF]/20 border border-[#C3A7FF]/60 space-y-2 animate-fade-in">
+            <div class="flex items-center justify-between gap-2 text-[12px] font-semibold text-[#2E1065]">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span class="truncate">{{ mediaProgressText() || 'Optimizando archivo multimedia...' }}</span>
+              </div>
+              @if (mediaProgressPercent() !== null) {
+                <span class="font-mono text-[11px] font-bold shrink-0">{{ mediaProgressPercent() }}%</span>
+              }
+            </div>
+            @if (mediaProgressPercent() !== null) {
+              <div class="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
+                <div
+                  class="h-full bg-[#274DEA] transition-all duration-200"
+                  [style.width.%]="mediaProgressPercent()"
+                ></div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- VISTA PREVIA DE MULTIMEDIA -->
+        @if (selectedMedia().length > 0) {
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-fade-in">
+            @for (item of selectedMedia(); track $index) {
+              <div class="relative rounded-xl overflow-hidden border border-gray-200 bg-slate-900 h-44 group">
+                @if (item.type === 'video') {
+                  <video [src]="item.dataUrl" controls class="w-full h-full object-cover"></video>
+                } @else {
+                  <img [src]="item.dataUrl" [alt]="item.name" class="w-full h-full object-cover" />
+                }
+
+                <div class="absolute top-2 left-2 flex items-center gap-1 max-w-[calc(100%-3.5rem)]">
+                  <span class="px-2 py-0.5 rounded-md bg-gray-900/80 text-white text-[10px] font-bold tracking-wide truncate">
+                    {{ item.formatBadge }} · {{ item.sizeLabel }}
+                  </span>
+                  @if (item.wasCompressed) {
+                    <span class="px-1.5 py-0.5 rounded-md bg-[#10B981]/90 text-white text-[10px] font-bold shrink-0">
+                      Optimizado
+                    </span>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  (click)="removeMedia($index)"
+                  [disabled]="isSubmitting() || isProcessingMedia()"
+                  title="Quitar adjunto"
+                  aria-label="Quitar adjunto"
+                  class="p-1.5 rounded-full bg-gray-900/75 hover:bg-[#EF4444] text-white absolute top-2 right-2 transition-colors"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- BOTÓN ADJUNTAR MULTIMEDIA -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <input
+            #modalMediaInput
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm"
+            class="hidden"
+            (change)="onMediaSelected($event)"
+          />
+
+          <button
+            type="button"
+            (click)="modalMediaInput.click()"
+            [disabled]="isSubmitting() || isProcessingMedia() || selectedMedia().length >= MAX_ATTACHMENTS"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#274DEA]/25 bg-[#274DEA]/5 hover:bg-[#274DEA]/10 disabled:opacity-50 text-[#274DEA] text-[12px] font-bold transition"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            <span>Adjuntar Foto / GIF / Video ({{ selectedMedia().length }}/{{ MAX_ATTACHMENTS }})</span>
+          </button>
+
+          <span class="text-[11px] text-[#6B7280]">
+            Imágenes a .webp · GIF máx. 4 MB · Video máx. 8 MB
+          </span>
+        </div>
+
+        <!-- TOGGLE PUBLICACIÓN IMPORTANTE -->
+        <button
+          type="button"
+          (click)="toggleImportantChoice()"
+          [disabled]="isSubmitting()"
+          [ngClass]="isImportant
+            ? 'bg-[#FEF3C7]/70 border-[#F59E0B] text-[#B45309]'
+            : 'bg-[#F8FAFC] border-gray-200 hover:border-gray-300 text-gray-800'"
+          class="w-full text-left p-3.5 rounded-2xl border transition flex items-start justify-between gap-3"
+        >
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span
+              [ngClass]="isImportant ? 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/40' : 'bg-white text-[#6B7280] border-gray-200'"
+              class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+              </svg>
+            </span>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[13px] font-bold">Destacar como Publicación Importante (Permanente)</span>
+              </div>
+              <p class="text-[11px] mt-0.5 leading-snug" [ngClass]="isImportant ? 'text-[#B45309]/90' : 'text-[#6B7280]'">
+                @if (!canMarkImportant() && !isImportant) {
+                  Cupos llenos para tu rol. Desmarca otra publicación importante primero.
+                } @else if (isImportant) {
+                  No caduca a los 7 días y permanecerá fijada en la sección destacada de tu perfil.
+                } @else {
+                  Si no la destacas, se publicará como actividad reciente (expira automáticamente en 7 días).
+                }
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <span
+              [ngClass]="isImportant ? 'bg-white text-[#B45309]' : 'bg-[#FEF3C7] text-[#B45309]'"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border border-[#F59E0B]/30"
+            >
+              {{ importantPostsCount() }} / {{ effectiveMaxImportant() }} usados
+            </span>
+            <span class="text-[10px] font-semibold" [ngClass]="isImportant ? 'text-[#B45309]' : 'text-[#6B7280]'">
+              {{ remainingImportantSlots() }} disponibles
+            </span>
+          </div>
+        </button>
+
+        @if (errorMessage()) {
+          <div class="p-3 rounded-xl bg-[#FEE2E2] border border-[#EF4444]/30 text-[#EF4444] text-[12px] font-medium flex items-start gap-2">
+            <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="flex-1">{{ errorMessage() }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- PIE DEL MODAL -->
+      <footer class="px-6 py-4 bg-[#F8FAFC] border-t border-gray-100 flex items-center justify-between gap-3 shrink-0 flex-wrap">
+        <div class="text-[11px] font-semibold">
+          @if (isImportant) {
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#C3A7FF]/40 text-[#2E1065]">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+              </svg>
+              Permanente en perfil
+            </span>
+          } @else {
+            <span class="text-[#6B7280]">Vigencia estándar: 7 días</span>
+          }
+        </div>
+
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            type="button"
+            (click)="handleClose()"
+            [disabled]="isSubmitting() || isProcessingMedia()"
+            class="px-4 py-2 rounded-xl text-gray-600 text-xs font-semibold hover:bg-gray-200/70 disabled:opacity-50 transition"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            (click)="handleSubmit()"
+            [disabled]="isSubmitting() || isProcessingMedia() || !content.trim()"
+            class="btn-primary text-xs py-2.5 px-5"
+          >
+            {{
+              isSubmitting()
+                ? (isEditMode() ? 'Guardando...' : 'Publicando...')
+                : (isEditMode() ? 'Guardar cambios' : 'Publicar')
+            }}
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+}

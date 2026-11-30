@@ -10,12 +10,11 @@ import {
 } from '../../core/utils/labels';
 import { JobApplication, JobOffer } from '../../core/models/job.model';
 import { JobService } from '../../core/services/job.service';
-import { Navbar } from '../../shared/components/navbar/navbar';
 
 @Component({ 
   selector: 'app-job-search',
   standalone: true,
-  imports: [Navbar],
+  imports: [],
   templateUrl: './job-search.html',
 })
 
