@@ -83,7 +83,9 @@ src/
     │       ├── format.ts                      # toDate() (soporta ISO string y arrays de Spring Boot), formatMoney() (PEN), formatPosted(), initials()
     │       ├── labels.ts                      # Diccionarios de traducción a español (modalityLabel, experienceLabel, applicationLabel, roleLabel...)
     │       └── safe-url.ts                    # safePdfResourceUrl() estricto (data:application/pdf;base64,), safeExternalHttpUrl() y isSafeDownloadUrl() anti-XSS
-    ├── shared/                                # Componentes UI reutilizables entre páginas
+    ├── shared/                                # Componentes y pipes UI reutilizables entre páginas
+    │   ├── pipes/
+    │   │   └── ai-markdown.pipe.ts            # AiMarkdownPipe (aiMarkdown): escapa HTML peligroso (&, <, >, ", ') antes de convertir Markdown controlado a SafeHtml
     │   └── components/
     │       ├── ai-chat-widget/                # AiChatWidget: asistente flotante estático (app-ai-fab / app-ai-panel) por rol con texto, voz multiplataforma (/agent/voice), TTS y apertura remota
     │       ├── alert-modal/                   # Modal de confirmación/alerta con variantes ('warning' | 'info' | 'danger') y animación de entrada
@@ -165,7 +167,7 @@ src/
 - **Prevención XSS, Sanitización de PDFs y Enlaces Externos (`safe-url.ts`):**
   - `safePdfResourceUrl()` valida estrictamente que el documento comience por `data:application/pdf;base64,` con carga base64 válida antes de llamar a `DomSanitizer.bypassSecurityTrustResourceUrl(...)` (usada en `ProfileCvCard` y `PublicPosProfile`, cero llamadas directas fuera de `safe-url.ts`).
   - `safeExternalHttpUrl()` e `isSafeDownloadUrl()` validan sitios web externos, evidencias y descargas (`http(s)://` o DataURLs seguros de PDF/DOC/DOCX/imagen) en `InstitutionPortal`, `RecruiterJobs`, `PostulantProfile`, `PublicPosProfile`, `RecruiterProfile` y `PublicRecProfile`.
-  - Auditoría confirmada sin uso de `[innerHTML]`, `outerHTML`, `document.write` ni `eval` en todo `src/app/`, y todos los enlaces `<a target="_blank">` incluyen obligatoriamente `rel="noopener noreferrer"`.
+  - `[innerHTML]` está estrictamente prohibido para contenido generado por usuarios (posts, comentarios, biografías y mensajes de usuario permanecen con interpolación plana `{{ ... }}`). Únicamente se admite en respuestas y diagnósticos del asistente IA mediante `AiMarkdownPipe` (`| aiMarkdown`), que **escapa obligatoriamente todos los caracteres HTML (`&`, `<`, `>`, `"`, `'`) antes** de transformar sintaxis Markdown controlada (`**negrita**`, `*cursiva*`, `` `código` ``, viñetas `- ` / `* ` a `• ` y `\n` a `<br>`) y devolver `SafeHtml` con `DomSanitizer.bypassSecurityTrustHtml(...)`. Zero usos de `outerHTML`, `document.write` o `eval`, y todos los enlaces `<a target="_blank">` incluyen obligatoriamente `rel="noopener noreferrer"`.
 - **Guards (`authGuard`, `guestGuard`, `roleGuard`):**
   - `authGuard`: Permite el paso si existe `authService.getToken()`; de lo contrario redirige a `/login`.
   - `guestGuard`: Protege `/login` y `/register`; si el usuario ya tiene token, lo redirige a `/feed`.
@@ -321,7 +323,7 @@ El frontend consume exclusivamente los endpoints REST bajo `/api/agent/**` (nunc
 
 2. **Asistente IA Flotante con Voz Multiplataforma (`src/app/shared/components/ai-chat-widget/`):**
    - Montado globalmente de forma persistente en `app.ts` / `app.html` (`<app-ai-chat-widget />` vía `@defer (on immediate)` en `bottom-5 right-5 z-40`) y visible únicamente cuando `showNavbar()` está activo (`authService.session()?.token` fuera de `/login` y `/register`), mientras la pila global de notificaciones `<app-toast />` se posiciona en `top-20 right-4 sm:right-6 z-50` sin solapamiento.
-   - **Chat de Texto y Contexto por Rol:** Sugerencias rápidas diferenciadas para `POSTULANT`, `RECRUITER` e `INSTITUTION`, historial en sesión con reinicio reactivo al cambiar `userId` (`effect()`) y errores normalizados con `readApiError()`.
+   - **Chat de Texto y Renderizado Markdown Seguro (`AiMarkdownPipe`):** Sugerencias rápidas diferenciadas para `POSTULANT`, `RECRUITER` e `INSTITUTION`, historial en sesión con reinicio reactivo al cambiar `userId` (`effect()`) y errores normalizados con `readApiError()`. Las burbujas del usuario se mantienen en texto plano (`{{ msg.content }}`), mientras que las respuestas del asistente se formatean mediante `[innerHTML]="msg.content | aiMarkdown"` (sin `whitespace-pre-wrap`, ya que el pipe convierte `\n` en `<br>` tras escapar cualquier HTML crudo). Igualmente aplicado en los resúmenes/listas IA de `Dashboard` y `InstitutionPortal`.
    - **Entrada por Voz Multiplataforma (Windows, macOS, Linux):**
      - Signals de estado: `isRecording`, `recordingSeconds` (con `formattedRecordingTime`, límite de `120s` / `10 MB`), `voiceError` e `isProcessingVoice`.
      - Detección dinámica de formato: `MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4'`, enviando extensión `.webm` en Chrome/Edge/Firefox y `.mp4` en Safari (macOS/iOS), con fallback seguro a `new MediaRecorder(stream)` si el constructor rechaza la opción de códec.

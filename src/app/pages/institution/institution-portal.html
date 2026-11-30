@@ -923,7 +923,7 @@
                   {{ insights.employabilityRate }}% empleabilidad · {{ insights.totalActiveAgreements }} convenios
                 </span>
               </div>
-              <p class="text-[13px] text-gray-700 leading-relaxed">{{ insights.executiveSummary }}</p>
+              <p class="text-[13px] text-gray-700 leading-relaxed" [innerHTML]="insights.executiveSummary | aiMarkdown"></p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -935,7 +935,7 @@
                   @for (finding of insights.keyFindings; track finding) {
                     <li class="text-xs text-gray-700 flex items-start gap-2 leading-relaxed">
                       <span class="text-[#274DEA] font-bold">•</span>
-                      <span>{{ finding }}</span>
+                      <span class="min-w-0" [innerHTML]="finding | aiMarkdown"></span>
                     </li>
                   }
                 </ul>
@@ -951,7 +951,7 @@
                       <svg class="w-3.5 h-3.5 text-[#059669] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M5 13l4 4L19 7" />
                       </svg>
-                      <span>{{ rec }}</span>
+                      <span class="min-w-0" [innerHTML]="rec | aiMarkdown"></span>
                     </li>
                   }
                 </ul>

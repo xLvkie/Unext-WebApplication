@@ -9,6 +9,7 @@ import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { Breadcrumbs, BreadcrumbItem } from '../../shared/components/breadcrumbs/breadcrumbs';
 import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
+import { AiMarkdownPipe } from '../../shared/pipes/ai-markdown.pipe';
 import { ToastService, ToastType } from '../../core/services/toast.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -80,7 +81,7 @@ export interface TopCompanyItem {
 @Component({
   selector: 'app-institution-portal',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, Breadcrumbs, UserAvatar],
+  imports: [CommonModule, FormsModule, RouterLink, Breadcrumbs, UserAvatar, AiMarkdownPipe],
   templateUrl: './institution-portal.html'
 })
 export class InstitutionPortal implements OnInit {

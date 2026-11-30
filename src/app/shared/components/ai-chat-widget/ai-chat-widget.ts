@@ -19,11 +19,12 @@ import { AgentService } from '../../../core/services/agent.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { readApiError } from '../../../core/utils/api-error';
 import { roleLabel } from '../../../core/utils/labels';
+import { AiMarkdownPipe } from '../../pipes/ai-markdown.pipe';
 
 @Component({
   selector: 'app-ai-chat-widget',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AiMarkdownPipe],
   templateUrl: './ai-chat-widget.html'
 })
 export class AiChatWidget {
@@ -535,6 +536,7 @@ export class AiChatWidget {
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/(^|[^*])\*(\S(?:[^*\n]*?\S)?)\*(?!\*)/g, '$1$2')
       .replace(/__([^_]+)__/g, '$1')
       .replace(/^#{1,6}\s+/gm, '')
       .replace(/\s+/g, ' ')

@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import { CreatePostModal } from '../../shared/components/create-post-modal/create-post-modal';
 import { UserAvatar } from '../../shared/components/user-avatar/user-avatar';
 import { KebabMenu, KebabMenuItem } from '../../shared/components/kebab-menu/kebab-menu';
+import { AiMarkdownPipe } from '../../shared/pipes/ai-markdown.pipe';
 import { ToastService, ToastType } from '../../core/services/toast.service';
 import { FeedService } from '../../core/services/feed.service';
 import { JobService } from '../../core/services/job.service';
@@ -74,7 +75,7 @@ export interface PendingValidationItem {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, CreatePostModal, UserAvatar, KebabMenu],
+  imports: [CommonModule, FormsModule, RouterLink, CreatePostModal, UserAvatar, KebabMenu, AiMarkdownPipe],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })

@@ -111,6 +111,8 @@
                     </svg>
                     <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
                   </div>
+                } @else if (msg.sender === 'assistant') {
+                  <div class="break-words leading-relaxed" [innerHTML]="msg.content | aiMarkdown"></div>
                 } @else {
                   <p class="whitespace-pre-wrap break-words">{{ msg.content }}</p>
                 }
